@@ -58,8 +58,6 @@ userDefaults:
     hideFileExt: ".gitkeep"
     quickDownload: true
     deleteWithoutConfirming: true
-  fileViewer:
-    editorQuickSave: true
   fileLoading:
     maxConcurrentUpload: 100
   account:
