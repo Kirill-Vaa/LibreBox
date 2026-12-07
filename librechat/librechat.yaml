@@ -35,6 +35,14 @@ clientLimits:
 
 fileConfig:
   endpoints:
+    agents:
+      fileLimit: 999999
+    anthropic:
+      fileLimit: 999999
+    assistants:
+      fileLimit: 999999
+    azureAssistants:
+      fileLimit: 999999
     default:
       fileLimit: 999999
 
