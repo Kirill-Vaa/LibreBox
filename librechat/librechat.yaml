@@ -33,6 +33,11 @@ interface:
 clientLimits:
   uploadConcurrency: 10
 
+fileConfig:
+  endpoints:
+    default:
+      fileLimit: 999999
+
 projects:
   maxFiles: 500
   maxDescriptionLength: 10000
