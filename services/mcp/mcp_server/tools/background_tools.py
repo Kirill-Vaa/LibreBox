@@ -3,7 +3,7 @@ from typing import Annotated
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-from config.constants import DEFAULT_COMMAND_TIMEOUT_SECONDS, OUTPUT_CHAR_LIMIT_DEFAULT, TOOL_TIMEOUT_MAX_SECONDS, WORKSPACE_PATH
+from config.constants import BACKGROUND_WAIT_MAX_SECONDS, DEFAULT_COMMAND_TIMEOUT_SECONDS, OUTPUT_CHAR_LIMIT_DEFAULT, TOOL_TIMEOUT_MAX_SECONDS, WORKSPACE_PATH
 from domain.models import BackgroundListResult, BackgroundProcessInfo, BackgroundTailResult, BackgroundWaitResult, SignalName
 from mcp_server.descriptions import CWD_DESCRIPTION, ENV_DESCRIPTION
 from services.background_constants import BACKGROUND_GATE_TIMEOUT_EXIT_CODE, BACKGROUND_LOG_DIR, BACKGROUND_LOG_LIMIT_FAILED_EXIT_CODE, BACKGROUND_LOG_MAX_BYTES, BACKGROUND_MAX_TRACKED_PROCESSES, BACKGROUND_PROCESS_ID_LENGTH, BACKGROUND_STOP_DEFAULT_TIMEOUT_SECONDS, BACKGROUND_TAIL_DEFAULT_LINES, BACKGROUND_TAIL_MAX_LINES
@@ -86,7 +86,7 @@ def register_background_tools(mcp: MCPServer, background_service: BackgroundServ
     )
     async def background_wait(
         process_id: ProcessId,
-        timeout: Annotated[int, Field(description=f"Seconds to wait for the process to exit. Range: 0-{TOOL_TIMEOUT_MAX_SECONDS}. The maximum stays below the chat client's 20-minute no-output limit. To wait longer, call background_wait again. Default: {default_timeout}.", ge=0, le=TOOL_TIMEOUT_MAX_SECONDS)] = default_timeout,
+        timeout: Annotated[int, Field(description=f"Seconds to wait for the process to exit. Range: 0-{BACKGROUND_WAIT_MAX_SECONDS}. Default: {default_timeout}.", ge=0, le=BACKGROUND_WAIT_MAX_SECONDS)] = default_timeout,
     ) -> BackgroundWaitResult:
         return await background_service.wait(process_id=process_id, timeout=timeout)
 

@@ -245,7 +245,7 @@ Three of these variables need a note:
 
 - `MONGODB_PASSWORD`: if you choose the password yourself, use only letters and digits, because it goes into a connection URL without escaping.
 - `SANDBOX_CPU_LIMIT`: the sandbox also gets it as `OMP_NUM_THREADS` and `MAKEFLAGS=-jN`, because many programs there, such as Python's `os.cpu_count()`, still count all of Docker's cores.
-- `DEFAULT_COMMAND_TIMEOUT_SECONDS`: the agent can pass a longer timeout to a single call, up to 1195. With a value outside 1 to 1195, the MCP server doesn't start.
+- `DEFAULT_COMMAND_TIMEOUT_SECONDS`: the agent can pass a longer timeout to a single call, up to 3600. With a value outside 1 to 3600, the MCP server doesn't start.
 
 ### Local LibreChat config
 
@@ -392,9 +392,9 @@ The file and directory tools work only inside `/root/data`. `shell_execute` and 
 | `background_list` | Lists tracked jobs with their commands and status. | 512 jobs. The oldest finished ones drop off first. |
 | `background_start` | Starts a long-running command detached from the call and returns its process ID. | Each file the job writes is limited to 25 GiB. |
 | `background_status` | Reports whether a job is still running and, once it has exited, its exit code. | - |
-| `background_stop` | Sends a signal, `TERM` by default, to a job's process group. | After `INT`, `QUIT` or `TERM`, waits for the job to exit, 10 s by default and up to 1195 s, then sends `KILL`. |
+| `background_stop` | Sends a signal, `TERM` by default, to a job's process group. | After `INT`, `QUIT` or `TERM`, waits for the job to exit, 10 s by default and up to 3600 s, then sends `KILL`. |
 | `background_tail` | Reads a job's log, either the last lines or from a byte offset. | 200 lines by default, up to 100,000. One call returns about `OUTPUT_CHAR_LIMIT` characters. |
-| `background_wait` | Waits until a job exits or the timeout passes, then returns its status and the last 200 lines of its log. | `DEFAULT_COMMAND_TIMEOUT_SECONDS` by default, up to 1195 s. |
+| `background_wait` | Waits until a job exits or the timeout passes, then returns its status and the last 200 lines of its log. | `DEFAULT_COMMAND_TIMEOUT_SECONDS` by default, up to 24 hours. |
 | `directory_create` | Creates a directory, with missing parents by default. | - |
 | `directory_tree` | Lists a directory tree with file and folder sizes. | 3 levels by default, up to 20. At most 20,000 entries. Fails after 60 s. |
 | `file_edit` | Replaces an exact piece of text, once or everywhere, and keeps CRLF line endings. | Files over 16 MiB are refused. |
@@ -403,14 +403,14 @@ The file and directory tools work only inside `/root/data`. `shell_execute` and 
 | `file_view_image` | Shows a GIF, JPEG, PNG or WebP image, whole or a region of it, to the model and in the chat. | Scaled to at most 2000 px on the long side. Files over 50 MiB or 50 megapixels are refused. |
 | `file_write` | Creates or overwrites a text file, replacing the old file in one step. | 16 MiB per call. Doesn't write through symlinks. |
 | `sandbox_inventory` | Summarizes the tools installed in the image. | - |
-| `shell_execute` | Runs a command with `bash -lc` and returns stdout, stderr and the exit code. | `DEFAULT_COMMAND_TIMEOUT_SECONDS` by default, up to 1195 s. |
+| `shell_execute` | Runs a command with `bash -lc` and returns stdout, stderr and the exit code. | `DEFAULT_COMMAND_TIMEOUT_SECONDS` by default, up to 3600 s. |
 | `sleep` | Waits without using the sandbox. | Up to `DEFAULT_COMMAND_TIMEOUT_SECONDS`. |
 | `time_now` | Returns the current time in a given time zone. | - |
 
 Four of these tools need a note:
 
 - `background_tail`: the log stays readable after the job has ended or the sandbox has restarted. Recreating the sandbox deletes the logs.
-- `background_wait`: to wait longer than 1195 s, the agent calls it again.
+- `background_wait`: one call can wait for a job for up to 24 hours, while the chat turn stays open. A restart of `librechat` or `mcp` during the wait ends the turn, but not the job.
 - `file_view_image`: it works only on the Anthropic, DeepSeek, Google, OpenAI, OpenRouter and xAI endpoints, and the model has to accept images. On other endpoints, such as Groq, the image isn't displayed.
 - `shell_execute`: each call starts a fresh shell, and every process the command started is killed when the call returns. stdout and stderr are each cut to `OUTPUT_CHAR_LIMIT` characters, keeping the start and the end. The timeout is explained under [A command timed out](#a-command-timed-out).
 
@@ -709,7 +709,7 @@ The sandbox is still starting or has stopped, or the MCP server can't reach it t
 
 ### A command timed out
 
-`shell_execute` stops a command after `DEFAULT_COMMAND_TIMEOUT_SECONDS`, 600 by default, and no call can last more than 1195 seconds, because LibreChat aborts the agent's turn after 20 minutes without output. Longer work belongs in `background_start`, which has no timeout. To change the default, edit the variable in `.env` and run `make restart`.
+`shell_execute` stops a command after `DEFAULT_COMMAND_TIMEOUT_SECONDS`, 600 by default, and no call can last more than 3600 seconds. Longer work belongs in `background_start`, which has no timeout, and the agent can wait for it with `background_wait` for up to 24 hours in one call. To change the default, edit the variable in `.env` and run `make restart`.
 
 ### Files in `data/` belong to root on a Linux host
 

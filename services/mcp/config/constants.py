@@ -1,7 +1,8 @@
 from typing import Final
 
 
-TOOL_TIMEOUT_MAX_SECONDS: Final[int] = 1195
+TOOL_TIMEOUT_MAX_SECONDS: Final[int] = 3600
+BACKGROUND_WAIT_MAX_SECONDS: Final[int] = 86400
 ERROR_PREVIEW_CHARS: Final[int] = 200
 BYTES_PER_MIB: Final[int] = 1024 * 1024
 

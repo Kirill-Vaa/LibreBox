@@ -20,7 +20,7 @@ def register_shell_tools(mcp: MCPServer, sandbox_client: SandboxClient, default_
             f"On timeout the command gets SIGTERM, then SIGKILL after {EXEC_TIMEOUT_KILL_GRACE_SECONDS} s, and timed_out is true. "
             f"stdout and stderr are each limited to {output_limit} characters. Longer output keeps the head and the tail. Redirect large output to a file in {WORKSPACE_PATH} and read it with file_read. "
             "All processes the command started are killed when the call returns, even ones detached with &, nohup or setsid. Start servers and other long-running jobs with background_start. "
-            f"A call longer than {TOOL_TIMEOUT_MAX_SECONDS} s is not allowed, because the chat client aborts a turn after 20 minutes without output. Run longer work with background_start and poll it with background_wait. "
+            f"A call longer than {TOOL_TIMEOUT_MAX_SECONDS} s is not allowed. Run longer work with background_start and wait for it with background_wait. "
             "The command text is logged, so pass credentials in env."
         )
     )

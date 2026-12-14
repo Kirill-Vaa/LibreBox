@@ -45,8 +45,6 @@ Network: the sandbox reaches the public IPv4 internet through a gateway but not 
 
 Use shell_execute for work that finishes within seconds to a few minutes (default timeout 600 s). Use background_start for anything long or that must outlive one call: servers, builds, big downloads, training runs, and the browser.
 
-A single tool call can't run much over 20 minutes — the chat ends a turn after about 20 minutes with no output, which is why a call's timeout caps at 1195 s. For longer work, start it with background_start and follow it with background_wait in a loop (each wait up to ~1195 s), reading just enough of the log to judge progress rather than the whole thing each time. A job's log lives outside /root/data, so copy results you want to keep into the workspace. A job whose status is sandbox_restarted is gone because the sandbox restarted — start it again.
-
 ### Files and results
 
 Work under /root/data, a folder per task. For a long task keep a short progress.md so you can pick up where you left off. The user adds inputs through Files — a file attached to a chat message does not reach the sandbox, so if they paste one and you can't find it, ask them to upload it in Files.
