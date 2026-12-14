@@ -27,6 +27,18 @@ const patches = [
     search: "projectServingArtifacts(boundedSource, fallbackProvider, fallbackClientOptions, fallbackToolResultChars)",
     replacement: "projectServingArtifacts(boundedSource, fallbackProvider, fallbackClientOptions, 2e7)",
   },
+  {
+    name: "A silent turn survives a day-long tool call",
+    path: "/app/packages/api/dist/index.cjs",
+    search: "this.staleJobTimeout = 12e5;",
+    replacement: "this.staleJobTimeout = 9e7;",
+  },
+  {
+    name: "A silent turn survives a day-long tool call in the default job store",
+    path: "/app/packages/api/dist/index.cjs",
+    search: "staleJobTimeout: options?.staleJobTimeout ?? 12e5",
+    replacement: "staleJobTimeout: options?.staleJobTimeout ?? 9e7",
+  },
 ];
 
 const failedPatches = [];
