@@ -15,6 +15,18 @@ const patches = [
     search: "if (resolved == null && !NATIVE_INTENT_TOOL_NAMES.has(def.name)) return def;",
     replacement: "if (resolved == null && !NATIVE_INTENT_TOOL_NAMES.has(def.name) && !def.name.includes(librechat_data_provider.Constants.mcp_delimiter)) return def;",
   },
+  {
+    name: "Tool images skip the tool-result character limit",
+    path: "/app/node_modules/@librechat/agents/dist/cjs/graphs/Graph.cjs",
+    search: "projectServingArtifacts(finalMessages, agentContext.provider, agentContext.clientOptions, maxProviderToolResultChars)",
+    replacement: "projectServingArtifacts(finalMessages, agentContext.provider, agentContext.clientOptions, 2e7)",
+  },
+  {
+    name: "Tool images skip the tool-result character limit on fallback models",
+    path: "/app/node_modules/@librechat/agents/dist/cjs/graphs/Graph.cjs",
+    search: "projectServingArtifacts(boundedSource, fallbackProvider, fallbackClientOptions, fallbackToolResultChars)",
+    replacement: "projectServingArtifacts(boundedSource, fallbackProvider, fallbackClientOptions, 2e7)",
+  },
 ];
 
 const failedPatches = [];

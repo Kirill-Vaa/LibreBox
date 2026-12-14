@@ -41,6 +41,7 @@ def register_file_tools(mcp: MCPServer, file_service: FileService, image_view_se
             "PNG, JPEG, WebP and GIF are supported. The format is detected from the content, not the file extension. For an animated GIF only the first frame is shown. "
             f"An image longer than max_dimension, or larger than {FILE_VIEW_IMAGE_MAX_BASE64_BYTES // 1_000_000} MB after base64 encoding, is shrunk automatically. A full-page screenshot is an example. The file itself is never changed. "
             "To read small text in a large image, view it whole first, then pass region, in original pixels, to see that part at full resolution. "
+            "You see the image only in the response right after this call. On later steps only the text note remains. Write down what you see in that same step, and do not reopen an image just to check it is still there. "
             f"Files above {FILE_VIEW_IMAGE_MAX_INPUT_BYTES // BYTES_PER_MIB} MiB or {FILE_VIEW_IMAGE_MAX_PIXELS // 1_000_000} megapixels are refused. Shrink or crop those with shell_execute first."
         )
     )
