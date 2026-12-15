@@ -28,6 +28,12 @@ const patches = [
     replacement: "projectServingArtifacts(boundedSource, fallbackProvider, fallbackClientOptions, 2e7)",
   },
   {
+    name: "Tool images over 500,000 base64 characters are not dropped as oversized",
+    path: "/app/node_modules/@librechat/agents/dist/cjs/utils/toolContent.cjs",
+    search: "const MAX_STRUCTURED_CHARACTER_WORK = 1e6;",
+    replacement: "const MAX_STRUCTURED_CHARACTER_WORK = 4e7;",
+  },
+  {
     name: "A silent turn survives a day-long tool call",
     path: "/app/packages/api/dist/index.cjs",
     search: "this.staleJobTimeout = 12e5;",
