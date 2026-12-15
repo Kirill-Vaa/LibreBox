@@ -26,6 +26,7 @@ _SIXTEEN_TO_EIGHT_BIT_DIVISOR: Final[int] = 256
 _LANCZOS_SUPPORT: Final[float] = 3.0
 _ALPHA_MODES: Final[frozenset[str]] = frozenset({"LA", "RGBA"})
 _LOSSLESS_FORMATS: Final[frozenset[str]] = frozenset({"png", "gif"})
+_PIXELS_ATTACHED_NOTE: Final[str] = "The image itself was attached once, right after this call, unless a notice there said it was omitted. Later steps keep only this note."
 _SWAPPED_ORIENTATIONS: Final[frozenset[int]] = frozenset({5, 6, 7, 8})
 _ORIENTATION_TRANSPOSES: Final[dict[int, PillowImage.Transpose]] = {
     2: PillowImage.Transpose.FLIP_LEFT_RIGHT,
@@ -99,7 +100,7 @@ class ImageViewService:
         is_passthrough = region is None and orientation == 1 and frame_count == 1 and image.mode != "CMYK" and max(width, height) <= max_dimension and self._fits_base64(len(image_data))
         if is_passthrough:
             image.load()
-            return [Image(data=image_data, format=image_format), f"Image {path} is {original_label}, shown at full resolution. The file is unchanged."]
+            return [Image(data=image_data, format=image_format), f"Image {path} is {original_label}, shown at full resolution. The file is unchanged. {_PIXELS_ATTACHED_NOTE}"]
 
         left, top, region_width, region_height = self._clamp_region(region, width, height, path)
         scale = min(max_dimension / max(region_width, region_height), 1.0)
@@ -133,7 +134,7 @@ class ImageViewService:
         else:
             summary += f" at full resolution (original x = {left} + shown x, y = {top} + shown y)"
 
-        notes = [f"{summary}. The file is unchanged.", *extra_notes]
+        notes = [f"{summary}. The file is unchanged.", _PIXELS_ATTACHED_NOTE, *extra_notes]
         if orientation != 1:
             notes.append("The EXIF orientation was applied, so sizes and region coordinates refer to the upright image.")
 
