@@ -15,6 +15,11 @@ const patches = [
         search: "const isRecognizedProvider = RECOGNIZED_PROVIDERS.has(provider);",
         replacement: "const isRecognizedProvider = true;",
       },
+      {
+        path: AGENTS_GRAPH_PATH,
+        search: 'require_llm.isOpenAILike(provider) && provider !== "deepseek" || require_llm.isGoogleLike(provider)',
+        replacement: "require_llm.isOpenAILike(provider) || require_llm.isGoogleLike(provider)",
+      },
     ],
   },
   {
