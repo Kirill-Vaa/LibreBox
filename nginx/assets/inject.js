@@ -7,9 +7,9 @@
 
   window.__libreBoxNav = true;
 
-  const MOUNT_ID = "libre-box-nav";
+  const MOUNT_CLASS = "libre-box-nav";
   const ANCHOR_SELECTOR = '[data-testid="nav-user"]';
-  const BUTTON_CLASS = "inline-flex items-center justify-center h-9 w-9 mb-1 rounded-lg cursor-pointer transition-colors text-text-secondary hover:bg-surface-hover hover:text-accent-foreground";
+  const BUTTON_CLASS = "inline-flex shrink-0 items-center justify-center h-9 w-9 rounded-lg cursor-pointer transition-colors text-text-secondary hover:bg-surface-hover hover:text-accent-foreground";
   const NAV_LINKS = [
     {
       label: "Browser",
@@ -35,49 +35,53 @@
     return button;
   };
 
-  const buildMount = () => {
+  const buildMount = (isHorizontal) => {
     const mount = document.createElement("div");
-    mount.id = MOUNT_ID;
+    mount.className = MOUNT_CLASS;
     mount.style.display = "flex";
-    mount.style.flexDirection = "column";
+    mount.style.flexDirection = isHorizontal ? "row" : "column";
+    mount.style.flexShrink = "0";
     mount.style.alignItems = "center";
+    mount.style.gap = isHorizontal ? "0.5rem" : "0.25rem";
+    mount.style.marginBottom = isHorizontal ? "0" : "0.25rem";
     mount.append(...NAV_LINKS.map(buildButton));
     return mount;
   };
 
-  const insertMount = () => {
-    if (document.getElementById(MOUNT_ID)) {
+  const insertMountForAnchor = (anchor) => {
+    const railContainer = anchor.closest(".mt-auto");
+    if (railContainer) {
+      if (!railContainer.querySelector(`:scope > .${MOUNT_CLASS}`)) {
+        railContainer.insertBefore(buildMount(false), railContainer.firstChild);
+      }
       return;
     }
 
-    const anchor = document.querySelector(ANCHOR_SELECTOR);
-    if (!anchor) {
-      return;
+    const container = anchor.parentElement;
+    if (container && !container.querySelector(`:scope > .${MOUNT_CLASS}`)) {
+      container.insertBefore(buildMount(true), anchor);
     }
+  };
 
-    const container = anchor.closest(".mt-auto") ?? anchor.parentElement;
-    if (!container) {
-      return;
-    }
-
-    container.insertBefore(buildMount(), container.firstChild);
+  const insertMounts = () => {
+    document.querySelectorAll(ANCHOR_SELECTOR).forEach(insertMountForAnchor);
   };
 
   let isInsertScheduled = false;
   const scheduleInsert = () => {
-    if (isInsertScheduled || document.getElementById(MOUNT_ID)) {
+    if (isInsertScheduled) {
       return;
     }
 
     isInsertScheduled = true;
     requestAnimationFrame(() => {
       isInsertScheduled = false;
-      insertMount();
+      insertMounts();
     });
   };
 
   const observer = new MutationObserver(scheduleInsert);
   observer.observe(document.body, { childList: true, subtree: true });
 
-  insertMount();
+  insertMounts();
 })();
