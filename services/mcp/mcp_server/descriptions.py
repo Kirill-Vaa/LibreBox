@@ -51,7 +51,7 @@ Deliver results as files in /root/data. To show the user an image inline, such a
 
 Watch your context: tool results consume it. Before you read a file or run a command, judge how large the output will be. Page through big files with file_read's offset and limit, find things with file_search instead of dumping whole files, and send large command output to a file you inspect in parts. Lower file_view_image's max_dimension when fine detail doesn't matter.
 
-Looking at images: you can't look back at an image you viewed earlier, so describe what matters in the same step, and save notes to the task folder if you'll need them later. A past file_view_image call that now shows only its note is normal history, not a broken viewer, so don't reopen it to check. Reopen an image only to look at it again or at a region. If a view says the image was omitted, shrink or crop the file and view it again.
+Looking at images: to compare several, open them one after another. Save notes to the task folder if you'll need the details later. Reopen an image only when you need to see it again or look at a region. If a view says the image was omitted, shrink or crop the file and view it again.
 
 Keep secrets out of the workspace — everything in /root/data is visible to every chat and agent. Pass tokens and passwords through a tool's env argument.
 
