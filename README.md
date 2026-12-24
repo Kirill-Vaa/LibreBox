@@ -63,7 +63,7 @@ LibreChat's code interpreter and RAG file search are not set up.
 - Architecture: x86-64 or ARM64, including Apple Silicon. The sandbox image is built natively for the host, as `linux/amd64` or `linux/arm64`, so it runs without emulation.
 - Kernel: Linux 5.6 or newer for the agent's file tools, and 6.2 or newer with Landlock (the kernel's sandboxing feature) for the file search tool. Without Landlock, the agent searches through `shell_execute` instead. Docker Desktop's VM meets both. On a Linux host, `uname -r` shows the kernel version.
 - CPU: at least 4 cores, or a lower `SANDBOX_CPU_LIMIT` in `.env`. Docker refuses to start the sandbox when its CPU limit (4 by default) exceeds the number of cores available to Docker.
-- Memory: about 3 GB for the idle stack. Under load, the sandbox can grow to its 8 GiB limit (`SANDBOX_MEMORY_LIMIT`) and the other containers to 4.25 GiB together, or 5 GiB with certbot and the VPN. On a machine with less than about 13 GB, lower the sandbox limit, for example to `3G` on a machine with 8 GB. The sandbox build runs many stages at once, so on Docker Desktop give the VM at least 16 GB while you build `full` with the stack running.
+- Memory: about 3 GB for the idle stack. Under load, the sandbox can grow to its 8 GiB limit (`SANDBOX_MEMORY_LIMIT`) and the other containers to 5.75 GiB together, or 6.5 GiB with certbot and the VPN. On a machine with less than about 14 GB, lower the sandbox limit, for example to `2G` on a machine with 8 GB. The sandbox build runs many stages at once, so on Docker Desktop give the VM at least 16 GB while you build `full` with the stack running.
 - Disk: about 40 GB with the default tier and about 100 GB with `full`, counting Docker's build cache, plus room for what the agent stores in `data/`. The build cache keeps each tool's stage, so that updates rebuild only what changed. Docker Desktop caps the cache at 20 GB by default, which is too small to keep `full`'s stages: raise `builder.gc.defaultKeepStorage` under Settings > Docker Engine, for example to `"120GB"`. `docker builder prune` frees the cache, at the cost of a full rebuild next time.
 - Network: free ports 80 and 443, which are fixed in `docker-compose.yml`, and no host network in `10.88.0.0/24` or `10.88.1.0/24`, which LibreBox uses inside Docker.
 - Host name: `localhost` works on your own computer. A server needs a domain name that points to it, and other devices on your LAN need a name they can resolve, for example through an entry in their hosts file, because nginx doesn't serve the site at an IP address.
@@ -155,7 +155,7 @@ The shield icon next to the globe, labeled Admin, opens the [LibreChat admin pan
 3. Edit `.env`:
 
    - Set `DOMAIN=chat.example.com` and add your provider key, as in step 2 of the [Quick start](#quick-start).
-   - If the server has fewer than 4 CPU cores, lower `SANDBOX_CPU_LIMIT`. With less than about 13 GB of memory, lower `SANDBOX_MEMORY_LIMIT` (see [Requirements](#requirements)). On a small disk, set `SANDBOX_TARGET=core`.
+   - If the server has fewer than 4 CPU cores, lower `SANDBOX_CPU_LIMIT`. With less than about 14 GB of memory, lower `SANDBOX_MEMORY_LIMIT` (see [Requirements](#requirements)). On a small disk, set `SANDBOX_TARGET=core`.
    - To keep the agent away from the services on the server's own public IP address, add that address to `EGRESS_BLOCK_CIDRS`, for example `EGRESS_BLOCK_CIDRS=203.0.113.10/32` (see [Sandbox network](#sandbox-network)).
 
 4. Start the stack and create your account:
@@ -618,9 +618,9 @@ Each service runs in one container. The service name is the one `make logs-<serv
 | `docker-socket-proxy` | Docker API proxy between the MCP server and the Docker socket. | 128 MiB |
 | `egress` | Egress gateway, the sandbox's firewall and DNS server. | 128 MiB |
 | `filebrowser` | FileBrowser Quantum at `/files/`. | 512 MiB |
-| `librechat` | LibreChat with LibreBox's patches, the chat that runs the agents. | 1 GiB |
+| `librechat` | LibreChat with LibreBox's patches, the chat that runs the agents. | 2 GiB |
 | `mcp` | MCP server with the sandbox tools. | 1 GiB |
-| `mongodb` | LibreChat's database. | 512 MiB |
+| `mongodb` | LibreChat's database. | 1 GiB |
 | `nginx` | Reverse proxy with TLS, the only service that publishes ports. | 256 MiB |
 | `sandbox` | The agent's Ubuntu container. | 8 GiB (`SANDBOX_MEMORY_LIMIT`) |
 | `vpn` | gluetun's WireGuard tunnel. It runs only after `make up-vpn`. | 512 MiB |
