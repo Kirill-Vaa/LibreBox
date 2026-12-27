@@ -199,9 +199,9 @@ speech:
         - 'sal'
   stt:
     openai:
-      url: 'https://api.groq.com/openai/v1/audio/transcriptions'
-      apiKey: '${GROQ_API_KEY}'
-      model: 'whisper-large-v3-turbo'
+      url: 'https://openrouter.ai/api/v1/audio/transcriptions'
+      apiKey: '${OPENROUTER_API_KEY}'
+      model: 'openai/whisper-large-v3-turbo'
 
   speechTab:
     advancedMode: true

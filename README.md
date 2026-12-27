@@ -61,7 +61,7 @@ Deleting a chat removes its folder from the sandbox, but its files stay in Libre
 - Integrations: the [Composio](https://composio.dev) MCP server connects agents to third-party apps through each user's own Composio account.
 - Models: seven providers are set up: Anthropic, DeepSeek, Google, Groq, OpenAI, OpenRouter and xAI. Put a provider's key in `.env` once for everyone, or leave it out and each user enters their own.
 - Skills: instruction files that LibreChat hands to the model when a task calls for them. Every skill folder in `librechat/skill/` is available to all users (see [Skills and plugins](#skills-and-plugins)). Two examples come with LibreBox: ai-check scores how machine-made a text reads, and humanize rewrites text to sound less machine-made.
-- Speech: voice input runs on Groq and read-aloud on OpenRouter.
+- Speech: voice input and read-aloud run on OpenRouter.
 - Web search: Serper finds pages, Firecrawl reads them and Jina reranks the results.
 
 LibreChat's code interpreter and RAG file search are not set up.
@@ -234,9 +234,9 @@ The table follows the order of `.env.example`. The provider keys, the egress set
 | `ANTHROPIC_API_KEY` | not set | Anthropic key for all users. |
 | `DEEPSEEK_API_KEY` | not set | DeepSeek key for all users. |
 | `GOOGLE_API_KEY` | not set | Google key for all users. |
-| `GROQ_API_KEY` | not set | Groq key for all users. It also powers voice input. |
+| `GROQ_API_KEY` | not set | Groq key for all users. |
 | `OPENAI_API_KEY` | not set | OpenAI key for all users. It also powers LibreChat's OpenAI image generation. |
-| `OPENROUTER_API_KEY` | not set | OpenRouter key for all users. It also powers read-aloud. |
+| `OPENROUTER_API_KEY` | not set | OpenRouter key for all users. It also powers voice input and read-aloud. |
 | `XAI_API_KEY` | not set | xAI key for all users. |
 | `SERPER_API_KEY`, `FIRECRAWL_API_KEY`, `JINA_API_KEY` | not set | Web search keys for all users. |
 | `EGRESS_ALLOW_CIDRS` | not set | Comma-separated private addresses or ranges the sandbox may reach (see [Sandbox network](#sandbox-network)). |
@@ -723,7 +723,7 @@ The provider's key is not in `.env`. Add it there and run `make restart`, or ent
 
 ### Voice input or read-aloud fails
 
-Voice input needs `GROQ_API_KEY` and read-aloud needs `OPENROUTER_API_KEY` in `.env`. Keys that users enter themselves are not used for speech.
+Voice input and read-aloud need `OPENROUTER_API_KEY` in `.env`. Keys that users enter themselves are not used for speech.
 
 ### The Browser view only shows "The sandbox browser is closed"
 
