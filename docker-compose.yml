@@ -70,7 +70,7 @@ services:
       context: ./services/librechat
       dockerfile: Dockerfile
       args:
-        LIBRECHAT_BASE_IMAGE: librechat/librechat:v0.8.9
+        LIBRECHAT_BASE_IMAGE: librechat/librechat:v0.9.0-rc1
     container_name: libre-box-librechat
     command: ["node", "api/server/index.js"]
     init: true

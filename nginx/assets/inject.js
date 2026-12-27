@@ -49,18 +49,14 @@
   };
 
   const insertMountForAnchor = (anchor) => {
-    const railContainer = anchor.closest(".mt-auto");
-    if (railContainer) {
-      if (!railContainer.querySelector(`:scope > .${MOUNT_CLASS}`)) {
-        railContainer.insertBefore(buildMount(false), railContainer.firstChild);
-      }
+    const container = anchor.parentElement;
+    if (!container || container.querySelector(`:scope > .${MOUNT_CLASS}`)) {
       return;
     }
 
-    const container = anchor.parentElement;
-    if (container && !container.querySelector(`:scope > .${MOUNT_CLASS}`)) {
-      container.insertBefore(buildMount(true), anchor);
-    }
+    const { display, flexDirection } = getComputedStyle(container);
+    const isHorizontal = display === "flex" && flexDirection === "row";
+    container.insertBefore(buildMount(isHorizontal), anchor);
   };
 
   const insertMounts = () => {

@@ -10,7 +10,7 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { logger, runAsSystem } = require("@librechat/data-schemas");
 const { JWT_USER_PROJECTION, getAppConfigOptionsFromUser, isTokenRetired, isTwoFactorEnrollmentRequired, resolveLocalFile, sanitizeFilename, stripCacheBust, tenantContextMiddleware } = require("@librechat/api");
-const { isAssistantsEndpoint, isMessageFileUpload } = require("librechat-data-provider");
+const { isMessageFileUpload } = require("librechat-data-provider");
 
 
 const ATTACHMENTS_ROOT = "/app/attachments";
@@ -171,7 +171,7 @@ const removeOriginals = async (fileIds) => {
 };
 
 const saveImageOriginal = async (request, fileId, buffer) => {
-  if (!isMessageFileUpload(request.body?.message_file) || isAssistantsEndpoint(request.body?.endpoint) || !isFileId(fileId)) {
+  if (!isMessageFileUpload(request.body?.message_file) || !isFileId(fileId)) {
     return;
   }
 

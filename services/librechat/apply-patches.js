@@ -19,7 +19,7 @@ const patches = [
     edits: [
       {
         path: API_PATH,
-        search: "const isRecognizedProvider = RECOGNIZED_PROVIDERS.has(provider);",
+        search: "const isRecognizedProvider = RECOGNIZED_PROVIDERS.has(provider) || isOptedInEndpoint;",
         replacement: "const isRecognizedProvider = true;",
       },
       {
@@ -184,8 +184,8 @@ const patches = [
       },
       {
         path: AGENT_CLIENT_PATH,
-        search: "applyAttachmentOnlyText(formattedMessage, turnFiles);",
-        replacement: `applyAttachmentOnlyText(formattedMessage, turnFiles);\n      const sandboxContext = sandboxContexts.get(message.messageId);\n      if (sandboxContext) prependFileContext(formattedMessage, sandboxContext);`,
+        search: "history.format(message, i, this.message_file_map?.[message.messageId] ?? message.files);",
+        replacement: `history.format({ ...message, fileContext: [sandboxContexts.get(message.messageId), message.fileContext].filter(Boolean).join("\\n") }, i, this.message_file_map?.[message.messageId] ?? message.files);`,
       },
       {
         path: API_PATH,
@@ -255,8 +255,8 @@ const patches = [
       },
       {
         path: API_PATH,
-        search: "\t\tif (!subfolder && parts[0] === librechat_data_provider.EModelEndpoint.agents) {",
-        replacement: `\t\tif (cleanFilepath.startsWith("/attachments/")) return;\n\t\tif (!subfolder && parts[0] === librechat_data_provider.EModelEndpoint.agents) {`,
+        search: "\t\tif (!subfolder && base === librechat_data_provider.EModelEndpoint.agents) {",
+        replacement: `\t\tif (cleanFilepath.startsWith("/attachments/")) return;\n\t\tif (!subfolder && base === librechat_data_provider.EModelEndpoint.agents) {`,
       },
     ],
   },
@@ -280,8 +280,8 @@ const patches = [
       },
       {
         path: SERVER_PATH,
-        search: "  startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });",
-        replacement: `  startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });\n  ${SANDBOX_ATTACHMENTS}.startSweep();`,
+        search: "  const expiredFileSweep = startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });",
+        replacement: `  const expiredFileSweep = startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });\n  ${SANDBOX_ATTACHMENTS}.startSweep();`,
       },
     ],
   },
