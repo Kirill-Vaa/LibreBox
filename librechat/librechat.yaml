@@ -250,6 +250,7 @@ mcpServers:
 
 speech:
   tts:
+    prefetchChunks: 2
     allowedAddresses:
       - 'nginx:8098'
     openai:
