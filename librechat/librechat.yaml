@@ -5,9 +5,9 @@ interface:
   landingFooter: false
   buildInfo: false
 
-  runCode: false
   contextCost: true
   feedback: false
+  runCode: false
   marketplace:
     use: false
   mcpServers:
@@ -32,63 +32,6 @@ interface:
 
 clientLimits:
   uploadConcurrency: 10
-
-fileConfig:
-  clientImageResize:
-    enabled: false
-  endpoints:
-    default:
-      fileLimit: 999999
-
-projects:
-  maxFiles: 500
-  maxDescriptionLength: 10000
-  maxInstructionsLength: 200000
-
-speech:
-  tts:
-    allowedAddresses:
-      - 'nginx:8098'
-    openai:
-      url: 'http://nginx:8098/v1/audio/speech'
-      apiKey: '${OPENROUTER_API_KEY}'
-      model: 'x-ai/grok-voice-tts-1.0'
-      voices:
-        - 'ara'
-        - 'eve'
-        - 'leo'
-        - 'rex'
-        - 'sal'
-  stt:
-    openai:
-      url: 'https://api.groq.com/openai/v1/audio/transcriptions'
-      apiKey: '${GROQ_API_KEY}'
-      model: 'whisper-large-v3-turbo'
-
-  speechTab:
-    advancedMode: true
-
-mcpSettings:
-  allowedAddresses:
-    - 'mcp:8080'
-
-mcpServers:
-  LibreBoxMCP:
-    type: 'streamable-http'
-    url: 'http://mcp:8080/mcp'
-    title: 'Sandbox'
-    description: 'Core LibreBox server. Sandbox for shell, files, and background processes.'
-    serverInstructions: true
-    timeout: 86400000
-
-  Composio:
-    type: 'streamable-http'
-    url: 'https://connect.composio.dev/mcp'
-    title: 'Composio'
-    description: 'Gateway to third-party applications and APIs. Executes authenticated actions in connected external services.'
-    requiresOAuth: true
-    serverInstructions: true
-    timeout: 86400000
 
 rateLimits:
   mcpApps:
@@ -199,12 +142,69 @@ memory:
     - 'context'
 
 summarization:
+  reserveRatio: 0.05
+  maxSummaryTokens: 16384
+
   trigger:
     type: 'token_ratio'
     value: 0.95
 
-  reserveRatio: 0.05
-  maxSummaryTokens: 16384
+fileConfig:
+  clientImageResize:
+    enabled: false
+  endpoints:
+    default:
+      fileLimit: 999999
+
+projects:
+  maxFiles: 500
+  maxDescriptionLength: 10000
+  maxInstructionsLength: 200000
+
+mcpSettings:
+  allowedAddresses:
+    - 'mcp:8080'
+
+mcpServers:
+  LibreBoxMCP:
+    type: 'streamable-http'
+    url: 'http://mcp:8080/mcp'
+    title: 'Sandbox'
+    description: 'Core LibreBox server. Sandbox for shell, files, and background processes.'
+    timeout: 86400000
+    serverInstructions: true
+
+  Composio:
+    type: 'streamable-http'
+    url: 'https://connect.composio.dev/mcp'
+    title: 'Composio'
+    description: 'Gateway to third-party applications and APIs. Executes authenticated actions in connected external services.'
+    requiresOAuth: true
+    timeout: 86400000
+    serverInstructions: true
+
+speech:
+  tts:
+    allowedAddresses:
+      - 'nginx:8098'
+    openai:
+      url: 'http://nginx:8098/v1/audio/speech'
+      apiKey: '${OPENROUTER_API_KEY}'
+      model: 'x-ai/grok-voice-tts-1.0'
+      voices:
+        - 'ara'
+        - 'eve'
+        - 'leo'
+        - 'rex'
+        - 'sal'
+  stt:
+    openai:
+      url: 'https://api.groq.com/openai/v1/audio/transcriptions'
+      apiKey: '${GROQ_API_KEY}'
+      model: 'whisper-large-v3-turbo'
+
+  speechTab:
+    advancedMode: true
 
 webSearch:
   searchProvider: 'serper'
