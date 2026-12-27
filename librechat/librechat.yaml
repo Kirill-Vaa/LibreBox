@@ -10,6 +10,7 @@ interface:
   contextCost: true
   feedback: false
   runCode: false
+  usageStats: true
   marketplace:
     use: false
   mcpServers:
