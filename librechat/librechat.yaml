@@ -182,6 +182,9 @@ summarization:
   reserveRatio: 0.05
   maxSummaryTokens: 16384
 
+  compaction:
+    threshold: 0.95
+
   trigger:
     type: 'token_ratio'
     value: 0.95
