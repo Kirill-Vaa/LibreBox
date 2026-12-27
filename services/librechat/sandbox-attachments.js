@@ -57,6 +57,11 @@ const isSandboxOnlyFile = (file) => file?.llmDeliveryPath === "none" && typeof f
 
 const countedBytes = (file) => (isSandboxOnlyFile(file) ? 0 : (file?.bytes ?? 0));
 
+const filterModelFiles = (files, filterFiles) => {
+  const admittedFiles = new Set(filterFiles(files.filter((file) => !isSandboxOnlyFile(file))));
+  return files.filter((file) => admittedFiles.has(file) || isSandboxOnlyFile(file));
+};
+
 const originalsDirectory = (fileId) => path.join(ORIGINALS_ROOT, fileId);
 
 const stagingPath = (userId, uploadId) => path.join(STAGING_ROOT, userId, uploadId);
@@ -455,8 +460,11 @@ const cancelUpload = async (request, response, models) => {
   }
 };
 
-const createUploadRouter = (dependencies) => {
-  const { middleware, models } = dependencies;
+const createUploadRouter = () => {
+  const { getAppConfig } = require("~/server/services/Config");
+  const { getRetentionExpiry } = require("~/server/services/Files/retention");
+  const middleware = require("~/server/middleware");
+  const models = require("~/models");
   const router = express.Router();
 
   router.use(middleware.requireSameOrigin);
@@ -480,7 +488,7 @@ const createUploadRouter = (dependencies) => {
   router.use(tenantContextMiddleware);
 
   router.put("/", receiveChunk);
-  router.post("/", (request, response) => finishUpload(request, response, dependencies));
+  router.post("/", (request, response) => finishUpload(request, response, { models, getAppConfig, getRetentionExpiry }));
   router.delete("/", (request, response) => cancelUpload(request, response, models));
 
   return router;
@@ -685,6 +693,8 @@ const prepare = async ({ client, messages, getFiles }) => {
   return contexts;
 };
 
+const withSandboxContext = (message, contexts) => ({ ...message, fileContext: [contexts.get(message.messageId), message.fileContext].filter(Boolean).join("\n") });
+
 const removeConversations = async (conversationIds) => {
   for (const conversationId of conversationIds ?? []) {
     if (!isConversationId(conversationId)) {
@@ -825,15 +835,21 @@ const startSweep = () => {
   setInterval(runSweep, SWEEP_INTERVAL_MS).unref();
 };
 
+const registerOnServer = (app) => {
+  app.use("/api/sandbox-upload", createUploadRouter());
+  startSweep();
+};
+
 module.exports = {
   countedBytes,
-  createUploadRouter,
   describeFiles,
+  filterModelFiles,
   isSandboxOnlyFile,
   openSandboxFileStream,
   prepare,
+  registerOnServer,
   removeConversations,
   saveImageOriginal,
-  startSweep,
   withOriginalCleanup,
+  withSandboxContext,
 };

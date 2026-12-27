@@ -639,25 +639,28 @@ Each service runs in one container. The service name is the one `make logs-<serv
 
 ### LibreChat image
 
-The `librechat` service runs `libre-box-librechat:local`, which `services/librechat/Dockerfile` builds on the upstream image named in `LIBRECHAT_BASE_IMAGE`. It adds three scripts:
+`services/librechat/Dockerfile` builds `libre-box-librechat:local` on the upstream image named in `LIBRECHAT_BASE_IMAGE` and adds three scripts:
 
-- `merge-config.js` runs before LibreChat on every start. It merges `librechat.override.yaml` into `librechat.yaml` and writes the result to `/tmp/librechat.yaml`, which LibreChat reads through `CONFIG_PATH` (see [Local LibreChat config](#local-librechat-config)).
-- `sandbox-attachments.js` copies chat attachments to the `librechat_attachments` volume and receives the sandbox-only uploads (see [Chat attachments in the sandbox](#chat-attachments-in-the-sandbox)). nginx adds the upload icon to LibreChat's pages with the script `nginx/assets/sandbox-upload.js`.
-- `apply-patches.js` runs once, during the build, and patches LibreChat's code. It has ten patches, listed by the names the build prints. The first three are about tool images, the four from Chat attachments reach the sandbox on connect `sandbox-attachments.js`, and the last one changes the web client.
-  - **MCP tool images reach every provider.** Images from MCP tools, such as a screenshot from `file_view_image`, reach the model as images with every provider. Upstream does this only for the providers it knows by name, so a custom endpoint such as Groq gets the image as base64 text, and it leaves images out for DeepSeek. A model that can't read images now fails on such a result instead.
-  - **Large tool images are not dropped.** Without this patch the model got only the text note of a sheet or screenshot of a few hundred KB, or `[omitted 1 oversized atomic tool-content block: image_url]`, and kept reopening it. It removes two limits of the agents library. Images still have to fit the provider's own size limit and the remaining context.
-    - Images no longer count against the tool-result character limit, for the main model and for fallback models. Upstream gives images half of that limit, about 200,000 base64 characters per batch of tool calls.
-    - The number of characters the library scans when it measures a tool result rises from 1,000,000 to 40,000,000. Below that the scan gave up on any image over about 500,000 base64 characters, an image file of roughly 370 KB. The larger scan also applies to other structured tool results, so a very large one takes longer to measure.
-  - **Tool images stay visible for the whole turn.** Upstream sends a tool's images to the model only on the step right after the call, so the agent couldn't compare images opened one by one. With the patch they stay until the agent finishes its reply. Images from earlier replies are still not sent again. The newest batch of tool calls always tries to keep its images. Older batches are dropped oldest first, five at a time, when there are more than 20 images, more than 20,000,000 base64 characters or too little context left. Images give way to text: they are dropped before any message is. Every step sends them again, which costs input tokens. A provider that accepts fewer images per request can reject a turn with many of them.
-  - **Every MCP tool gets an intent label.** This covers tools from the sandbox, Composio or any other server. Upstream adds the label on its own only to LibreChat's built-in tools, and each MCP tool needs Intent label turned on in the agent. With the patch the agent writes one sentence about what each call is about to do, and the call's card shows it instead of the tool name. A tool saved with `describe_intent: false` in the agent's tool options gets no label. Each label costs a few tokens per tool on every request.
-  - **A silent turn survives a day-long tool call.** Applied in two places, it lets a chat turn stay silent for 25 hours instead of 20 minutes before LibreChat drops it as hung. Without it, a `background_wait` longer than 20 minutes would end the turn. The cost is that a turn that really hangs keeps its spinner for up to 25 hours, until you stop it.
-  - **Chat attachments reach the sandbox.** Before each turn of a chat that uses the sandbox, the files of its messages are linked into the chat's folder, and each message tells the model their paths. This also covers messages sent while the agent is still answering.
-  - **Image originals are kept for the sandbox.** LibreChat deletes an uploaded image once it has made the smaller copy for the model, so the patch saves the original first.
-  - **Sandbox-only uploads skip the model limits.** It adds the upload route at `/api/sandbox-upload` and leaves sandbox-only files out of LibreChat's file size, type and total limits, since the model never receives them.
-  - **Deleted files and chats leave the sandbox.** Deleting a file in LibreChat removes its copy, deleting a chat removes its folder, and the server starts the hourly cleanup of anything left over.
-  - **Browser and Files links in the sidebar.** It adds the globe and folder icons to the sidebar and to the mobile menu's header. They are built from LibreChat's own button, tooltip and icon animations. The build gives the patched client file a new name, so that browsers don't keep using a cached copy of the old one.
+- `merge-config.js` merges `librechat.override.yaml` into `librechat.yaml` on every start (see [Local LibreChat config](#local-librechat-config)).
+- `sandbox-attachments.js` puts chat attachments into the sandbox and receives sandbox-only uploads (see [Chat attachments in the sandbox](#chat-attachments-in-the-sandbox)).
+- `apply-patches.js` patches LibreChat's code during the build.
 
-Each patch replaces exact pieces of LibreChat's code. If an upgrade changes them, the build stops and names the patch and the edit to update in `apply-patches.js`. The sidebar links are the most likely to need this, because they rely on file and function names in LibreChat's minified client, which can change with any new build.
+The build prints the name of each patch it applies:
+
+| Patch | What it changes |
+| --- | --- |
+| MCP tool images reach every provider | Custom endpoints and DeepSeek get images from MCP tools as images too. A model that can't read images fails on such a result. |
+| Large tool images are not dropped | Lifts the agents library's limits that dropped images over a few hundred KB. The provider's own size limit still applies. |
+| Tool images stay visible for the whole turn | The agent can compare images it opened one by one, not only see the latest. Every step sends them again, which costs input tokens. The oldest are dropped first when there are more than 20, more than 20,000,000 base64 characters or too little context left. |
+| Every MCP tool gets an intent label | A tool call's card says what the call is about to do instead of the tool name, for a few extra tokens per tool on every request. |
+| A silent turn survives a day-long tool call | A turn can stay silent for 25 hours instead of 20 minutes, which a long `background_wait` needs. A turn that really hangs also keeps its spinner that long, unless you stop it. |
+| Image originals are kept for the sandbox | Saves each uploaded image before LibreChat replaces it with a smaller copy. |
+| Sandbox-only uploads skip the model limits | Adds the upload route `/api/sandbox-upload` and the hourly cleanup, and exempts these files from LibreChat's size and type limits. |
+| Chat attachments reach the sandbox | Links the files of a chat into its sandbox folder and tells the model their paths. |
+| Deleted files and chats leave the sandbox | Removes a file's copy or a chat's folder along with it. |
+| Browser and Files links in the sidebar | Adds the globe and folder icons to the sidebar and the mobile menu. |
+
+If a LibreChat upgrade changes the patched code, the build stops and names the patch and the edit to update in `apply-patches.js`. The sidebar links are the most likely to need it, because they rely on names in LibreChat's minified client.
 
 ## Security
 
