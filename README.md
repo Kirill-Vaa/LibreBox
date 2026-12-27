@@ -49,7 +49,7 @@ A file you attach to a message also reaches the sandbox, when the chat uses it t
 
 The sandbox gets each image as you picked it, at full size and with its EXIF data, while the model gets the smaller PNG that LibreChat makes from it. To keep the original, `librechat/librechat.yaml` turns off LibreChat's Resize images before upload setting. HEIC photos are the exception: the browser converts them to JPEG before uploading.
 
-The icon next to + in the message box uploads files to the sandbox only. The model gets their paths but not their contents, so LibreChat's limits on file types and sizes don't apply, and a file can be up to 10 GiB. It uploads in 16 MiB pieces and continues where it stopped after a dropped connection, and the message waits until the upload finishes. Such a file appears in the chat like any other attachment, but downloads from the chat only up to 512 MiB, so download a larger one from Files.
+The upload icon next to + in the message box uploads files to the sandbox only. When you drop files on the chat, a dialog asks whether to attach them to the message or upload them to the sandbox only. In a sandbox-only upload, the model gets their paths but not their contents, so LibreChat's limits on file types and sizes don't apply, and a file can be up to 10 GiB. It uploads in 16 MiB pieces and continues where it stopped after a dropped connection, and the message waits until the upload finishes. Such a file appears in the chat like any other attachment, but downloads from the chat only up to 512 MiB, so download a larger one from Files.
 
 Deleting a chat removes its folder from the sandbox, but its files stay in LibreChat's file library. A file you delete there goes to Trash, where you can restore it for 30 days, and its copy stays in the chat's sandbox folder until Trash is purged. A temporary chat's attachments are removed soon after the chat expires. An hourly cleanup removes anything else left without its chat or file once it is at least a day old.
 
@@ -659,8 +659,9 @@ The build prints the name of each patch it applies:
 | Chat attachments reach the sandbox | Links the files of a chat into its sandbox folder and tells the model their paths. |
 | Deleted files and chats leave the sandbox | Removes a file's copy or a chat's folder along with it. |
 | Browser and Files links in the sidebar | Adds the globe and folder icons to the sidebar and the mobile menu. |
+| Sandbox upload button and drop destination | Adds the upload icon next to + and asks where to put files dropped on the chat. |
 
-If a LibreChat upgrade changes the patched code, the build stops and names the patch and the edit to update in `apply-patches.js`. The sidebar links are the most likely to need it, because they rely on names in LibreChat's minified client.
+If a LibreChat upgrade changes the patched code, the build stops and names the patch and the edit to update in `apply-patches.js`. The last two patches are the most likely to need it, because they rely on names in LibreChat's minified client.
 
 ## Security
 

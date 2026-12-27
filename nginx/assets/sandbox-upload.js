@@ -1,11 +1,9 @@
 (() => {
   "use strict";
 
-  if (window.__libreBoxSandboxUpload) {
+  if (window.libreBoxSandboxUpload) {
     return;
   }
-
-  window.__libreBoxSandboxUpload = true;
 
   const UPLOAD_URL = "/api/sandbox-upload";
   const CHUNK_BYTES = 16 * 1024 ** 2;
@@ -14,14 +12,12 @@
   const MAX_RETRIES = 6;
   const OFFSET_RETRY_MS = 500;
   const NOTICE_MS = 4000;
-  const PALETTE_SELECTOR = 'button[data-testid="composer-palette-button"]';
   const SURFACE_SELECTOR = '[data-testid="composer-surface"]';
   const DURING_RUN_SELECTOR = '[data-testid="during-run-send-button"]';
   const SEND_SELECTOR = `[data-testid="send-button"], ${DURING_RUN_SELECTOR}`;
   const TEMPORARY_SURFACE_SELECTOR = `${SURFACE_SELECTOR}[class*="series-6"]`;
   const PROMPT_ID = "prompt-textarea";
   const HOVER_EVENTS = ["pointerover", "pointermove", "mouseover", "mousemove"];
-  const BUTTON_CLASS = "libre-box-sandbox-upload";
   const TRAY_CLASS = "libre-box-sandbox-tray";
   const CHAT_START_PATTERN = /\/api\/agents\/chat\/[^/?#]+(?:[?#]|$)/;
   const CHAT_CONTROL_PATTERN = /\/api\/agents\/chat\/(?:abort|resume|stream|status|active)(?:[/?#]|$)/;
@@ -29,13 +25,10 @@
   const LOGOUT_PATTERN = /\/api\/auth\/logout(?:[?#]|$)/;
   const STORAGE_PREFIX = "libreBoxSandboxFiles:";
   const NEW_CHAT_KEY = "new";
-  const BUTTON_CLASSES = "ms-1 inline-flex size-9 items-center justify-center rounded-theme-control-round text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2";
-  const UPLOAD_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>`;
   const FILE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>`;
   const REMOVE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
   const labels = {
-    button: "Upload to the sandbox",
     tray: "Files for the sandbox",
     sandboxOnly: "Sandbox only",
     waiting: "Queued",
@@ -378,24 +371,14 @@
     picker.value = "";
   });
 
-  const buildButton = () => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `${BUTTON_CLASS} ${BUTTON_CLASSES}`;
-    button.title = labels.button;
-    button.setAttribute("aria-label", labels.button);
-    button.innerHTML = UPLOAD_ICON;
-
-    button.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!picker.isConnected) {
-        document.body.append(picker);
-      }
-      picker.click();
-    });
-    return button;
+  const openPicker = () => {
+    if (!picker.isConnected) {
+      document.body.append(picker);
+    }
+    picker.click();
   };
+
+  window.libreBoxSandboxUpload = { addFiles, openPicker };
 
   const describeEntry = (entry) => {
     if (entry.status === "uploading") {
@@ -494,19 +477,6 @@
       } else {
         surface.prepend(buildTray(children));
       }
-    }
-  };
-
-  const insertButtons = () => {
-    for (const palette of document.querySelectorAll(PALETTE_SELECTOR)) {
-      const anchor = palette.closest("span.shrink-0") ?? palette.parentElement;
-      if (!anchor || anchor.querySelector(`:scope > .${BUTTON_CLASS}`)) {
-        continue;
-      }
-
-      anchor.style.display = "inline-flex";
-      anchor.style.alignItems = "center";
-      anchor.append(buildButton());
     }
   };
 
@@ -655,7 +625,6 @@
   const update = () => {
     const chatKey = currentChatKey();
     loadChat(chatKey);
-    insertButtons();
 
     const hasVisibleEntries = chatEntries(chatKey).length > 0 || notice !== null;
     const isTrayMissing = Array.from(document.querySelectorAll(SURFACE_SELECTOR)).some((surface) => !surface.querySelector(`:scope > .${TRAY_CLASS}`));

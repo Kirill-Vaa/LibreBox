@@ -310,6 +310,93 @@ const patches = [
       },
     ],
   },
+  {
+    name: "Sandbox upload button and drop destination",
+    edits: [
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "function kS({children:e,className:t}){let{isOver:n,canDrop:r,drop:i}=Uf(),",
+        replacement: `
+          import { Vn as LibreBoxUpload } from "./vendor.CTOaDf6F.js";
+          import { Ub as libreBoxIsRetiredEndpoint, mp as useLibreBoxChatContext } from "./chat-boot.BN4_2JeI.js";
+          import { a as useLibreBoxDrop, i as LIBRE_BOX_NATIVE_FILE } from "./react-interactions.DPyNNI65.js";
+          const LIBRE_BOX_SANDBOX = "libre-box-sandbox";
+          const LIBRE_BOX_UPLOAD_LABEL = "Upload to the sandbox";
+          function LibreBoxUploadButton({ disabled }) {
+            return (0, $.jsx)(Zr, {
+              description: LIBRE_BOX_UPLOAD_LABEL,
+              disabled,
+              render: (0, $.jsx)(Qs, {
+                label: LIBRE_BOX_UPLOAD_LABEL,
+                size: "md",
+                shape: "theme",
+                className: "group",
+                disabled,
+                onClick: () => window.libreBoxSandboxUpload.openPicker(),
+                "data-testid": "composer-libre-box-upload",
+                children: (0, $.jsx)(LibreBoxUpload, { className: "size-5 text-text-secondary group-hover:text-text-primary", "aria-hidden": "true" }),
+              }),
+            });
+          }
+          function useLibreBoxDragHelpers() {
+            const { conversation } = useLibreBoxChatContext();
+            const { openModal } = $h();
+            const isReadOnly = libreBoxIsRetiredEndpoint(conversation?.endpoint) || libreBoxIsRetiredEndpoint(conversation?.endpointType);
+            const [{ canDrop, isOver }, drop] = useLibreBoxDrop(() => ({
+              accept: [LIBRE_BOX_NATIVE_FILE],
+              drop: (item, monitor) => {
+                if (!isReadOnly && !monitor.didDrop() && item.files.length > 0) openModal(item.files);
+              },
+              canDrop: () => !isReadOnly,
+              collect: (monitor) => ({ isOver: monitor.isOver({ shallow: true }), canDrop: monitor.canDrop() }),
+            }), [isReadOnly, openModal]);
+            return { canDrop, isOver, drop };
+          }
+          function kS({children:e,className:t}){let{isOver:n,canDrop:r,drop:i}=useLibreBoxDragHelpers(),
+        `,
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: '(0,$.jsx)(`span`,{ref:te,className:`shrink-0`,"data-icon-motion":`off`,children:(0,$.jsx)(uw,{',
+        replacement: '(0,$.jsxs)(`span`,{ref:te,className:`flex shrink-0 items-center gap-1.5`,"data-icon-motion":`off`,children:[(0,$.jsx)(uw,{',
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "canAttach:f,anchorRef:p})}),",
+        replacement: "canAttach:f,anchorRef:p}),(0,$.jsx)(LibreBoxUploadButton,{disabled:t||H})]}),",
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "{getOptions:d}=Qh(),f=xg(),",
+        replacement: "{getOptions:d,isConfigResolved:libreBoxIsConfigResolved,isUnifiedMode:libreBoxIsUnifiedMode,uploadsDisabled:libreBoxAreUploadsDisabled}=Qh(),f=xg(),",
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "m=t=>{switch(t){case al.file_search:",
+        replacement: `
+          m=t=>{
+            if (t === LIBRE_BOX_SANDBOX) return { label: LIBRE_BOX_UPLOAD_LABEL, icon: (0, $.jsx)(LibreBoxUpload, { className: "icon-md" }) };
+            if (libreBoxIsUnifiedMode) return { label: "Attach to the message", icon: (0, $.jsx)(ie, { className: "icon-md" }) };
+            switch(t){case al.file_search:
+        `,
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "h=(0,Q.useMemo)(()=>d(n),[d,n]);return t?",
+        replacement: `
+          h = (0, Q.useMemo)(() => {
+            if (libreBoxAreUploadsDisabled || !libreBoxIsConfigResolved) return [LIBRE_BOX_SANDBOX];
+            return [...(libreBoxIsUnifiedMode ? [undefined] : d(n)), LIBRE_BOX_SANDBOX];
+          }, [d, n, libreBoxAreUploadsDisabled, libreBoxIsConfigResolved, libreBoxIsUnifiedMode]);return t?
+        `,
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "onClick:()=>{f(n,e),r()},",
+        replacement: "onClick:()=>{e===LIBRE_BOX_SANDBOX?window.libreBoxSandboxUpload.addFiles(n):f(n,e),r()},",
+      },
+    ],
+  },
 ];
 
 const indentCode = (code, lineIndent) => {
