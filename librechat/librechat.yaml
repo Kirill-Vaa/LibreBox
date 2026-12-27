@@ -134,7 +134,6 @@ endpoints:
       modelDisplayLabel: 'Deepseek'
       customParams:
         includeReasoningContent: true
-        includeReasoningHistory: true
     - name: 'Groq'
       apiKey: '${GROQ_API_KEY}'
       baseURL: 'https://api.groq.com/openai/v1'
@@ -145,7 +144,6 @@ endpoints:
       modelDisplayLabel: 'Groq'
       customParams:
         includeReasoningContent: true
-        includeReasoningHistory: true
     - name: 'OpenRouter'
       apiKey: '${OPENROUTER_API_KEY}'
       baseURL: 'https://openrouter.ai/api/v1'
@@ -157,7 +155,6 @@ endpoints:
       dropParams: ['stop']
       customParams:
         includeReasoningContent: true
-        includeReasoningHistory: true
     - name: 'xAI'
       apiKey: '${XAI_API_KEY}'
       baseURL: 'https://api.x.ai/v1'
@@ -168,7 +165,6 @@ endpoints:
       modelDisplayLabel: 'Grok'
       customParams:
         includeReasoningContent: true
-        includeReasoningHistory: true
 
 memory:
   validKeys:
