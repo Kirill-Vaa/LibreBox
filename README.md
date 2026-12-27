@@ -51,7 +51,7 @@ The sandbox gets each image as you picked it, at full size and with its EXIF dat
 
 The upload icon next to + in the message box uploads files to the sandbox only. When you drop files on the chat, a dialog asks whether to attach them to the message or upload them to the sandbox only. In a sandbox-only upload, the model gets their paths but not their contents, so LibreChat's limits on file types and sizes don't apply, and a file can be up to 10 GiB. It uploads in 16 MiB pieces and continues where it stopped after a dropped connection, and the message waits until the upload finishes. Such a file appears in the chat like any other attachment, but downloads from the chat only up to 512 MiB, so download a larger one from Files.
 
-Deleting a chat removes its folder from the sandbox, but its files stay in LibreChat's file library. A file you delete there goes to Trash, where you can restore it for 30 days, and its copy stays in the chat's sandbox folder until Trash is purged. A temporary chat's attachments are removed soon after the chat expires. An hourly cleanup removes anything else left without its chat or file once it is at least a day old.
+Deleting a chat removes its folder from the sandbox, but its files stay in LibreChat's file library. A file you delete there goes to Trash, where you can restore it for 3 days, and its copy stays in the chat's sandbox folder until Trash is purged. A temporary chat's attachments are removed soon after the chat expires. An hourly cleanup removes anything else left without its chat or file once it is at least a day old.
 
 ### LibreChat, configured for agents
 

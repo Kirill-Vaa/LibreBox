@@ -149,6 +149,8 @@ summarization:
     type: 'token_ratio'
     value: 0.95
 
+fileTrashRetentionDays: 3
+
 fileConfig:
   clientImageResize:
     enabled: false
