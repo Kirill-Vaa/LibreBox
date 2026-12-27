@@ -105,6 +105,9 @@ endpoints:
           - 'model'
           - 'tools'
 
+    promptCache:
+      stableContext: true
+
     skills:
       maxCatalogSkills: 100
       learning:
