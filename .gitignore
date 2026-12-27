@@ -5,6 +5,7 @@
 librechat/.env.*
 librechat/librechat.override.yaml
 vpn/*.conf
+/attachments/
 /data/*
 /logs/*
 /backups/

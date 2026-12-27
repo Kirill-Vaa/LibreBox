@@ -10,6 +10,7 @@ DEFAULT_COMMAND_TIMEOUT_SECONDS: Final[int] = 600
 OUTPUT_CHAR_LIMIT_DEFAULT: Final[int] = 100000
 
 WORKSPACE_PATH: Final[str] = "/root/data"
+ATTACHMENTS_PATH: Final[str] = f"{WORKSPACE_PATH}/.attachments"
 
 SANDBOX_CONTAINER_NAME: Final[str] = "libre-box-sandbox"
 SANDBOX_PYTHON_PATH: Final[str] = "/usr/bin/python3"

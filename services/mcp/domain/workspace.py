@@ -3,11 +3,12 @@ import posixpath
 from pathlib import PurePosixPath
 from typing import Final
 
-from config.constants import WORKSPACE_PATH
-from domain.exceptions import InvalidArgumentError, PathTraversalError
+from config.constants import ATTACHMENTS_PATH, WORKSPACE_PATH
+from domain.exceptions import InvalidArgumentError, PathTraversalError, ReadOnlyAttachmentError
 
 
 _WORKSPACE_ROOT: Final[PurePosixPath] = PurePosixPath(WORKSPACE_PATH)
+_ATTACHMENTS_ROOT: Final[PurePosixPath] = PurePosixPath(ATTACHMENTS_PATH)
 
 
 def resolve_workspace_path(candidate: str) -> PurePosixPath:
@@ -16,6 +17,14 @@ def resolve_workspace_path(candidate: str) -> PurePosixPath:
         raise PathTraversalError(candidate)
 
     return normalized
+
+
+def resolve_writable_workspace_path(candidate: str) -> PurePosixPath:
+    resolved = resolve_workspace_path(candidate)
+    if resolved == _ATTACHMENTS_ROOT or _ATTACHMENTS_ROOT in resolved.parents:
+        raise ReadOnlyAttachmentError(candidate)
+
+    return resolved
 
 
 def resolve_command_cwd(candidate: str) -> str:

@@ -57,11 +57,13 @@ down: ## Stop and remove containers
 	$(COMPOSE) --profile certbot down --remove-orphans
 
 restart: ## Apply .env, compose and mounted config changes while keeping the sandbox and its jobs
+	$(MAKE) init-dirs
 	$(MAKE) vpn-check
 	$(COMPOSE) up -d
 	$(COMPOSE) restart $(CONFIG_MOUNT_SERVICES)
 
 restart-all: ## Restart every service, including the sandbox (drops running jobs)
+	$(MAKE) init-dirs
 	$(MAKE) vpn-check
 	$(COMPOSE) up -d
 	$(COMPOSE) restart
@@ -137,7 +139,8 @@ env-check: ## Verify .env exists and has no REPLACE_WITH_ placeholders left
 	fi
 
 init-dirs: ## Create host bind-mount directories
-	@mkdir -p data logs/librechat logs/nginx logs/mcp logs/auth-gate
+	@if [ -L data/.attachments ]; then rm data/.attachments; fi
+	@mkdir -p data/.attachments logs/librechat logs/nginx logs/mcp logs/auth-gate
 	@chown 1000:1000 logs/librechat 2>/dev/null || chmod 0777 logs/librechat 2>/dev/null || true
 	@chown 10001:10001 logs/auth-gate 2>/dev/null || chmod 0777 logs/auth-gate 2>/dev/null || true
 
@@ -279,6 +282,7 @@ backup: ## Back up all data, .env, librechat.override.yaml, certs and vpn/wg0.co
 	}; \
 	uploads_volume=$$(project_volume librechat_uploads); \
 	images_volume=$$(project_volume librechat_images); \
+	attachments_volume=$$(project_volume librechat_attachments); \
 	filebrowser_volume=$$(project_volume filebrowser_db); \
 	certbot_volume=; \
 	if docker volume inspect "$${project}_certbot_letsencrypt" > /dev/null 2>&1; then \
@@ -289,10 +293,11 @@ backup: ## Back up all data, .env, librechat.override.yaml, certs and vpn/wg0.co
 		$(COMPOSE) stop filebrowser; \
 		filebrowser_stopped=1; \
 	fi; \
-	echo "Dumping the $(MONGO_DATABASE) database and archiving LibreChat uploads and images, data/, librechat/plugins/, librechat/skill/, FileBrowser's database and the Let's Encrypt state in parallel"; \
+	echo "Dumping the $(MONGO_DATABASE) database and archiving LibreChat uploads, images and chat attachments, data/, librechat/plugins/, librechat/skill/, FileBrowser's database and the Let's Encrypt state in parallel"; \
 	archive filebrowser.tar.gz . --volume "$$filebrowser_volume:/backup:ro" & filebrowser_job=$$!; \
 	$(COMPOSE) exec -T mongodb bash -c 'mongodump --quiet $(MONGO_TOOLS_AUTH) --db $(MONGO_DATABASE) --archive --gzip' > "$$partial/mongo.archive.gz" & mongo_job=$$!; \
 	archive librechat-files.tar.gz "uploads client/public/images" --volume "$$uploads_volume:/backup/uploads:ro" --volume "$$images_volume:/backup/client/public/images:ro" & files_job=$$!; \
+	archive attachments.tar.gz attachments --volume "$$attachments_volume:/backup/attachments:ro" & attachments_job=$$!; \
 	archive data.tar.gz data --volume ./data:/backup/data:ro & data_job=$$!; \
 	archive plugins.tar.gz plugins --volume ./librechat/plugins:/backup/plugins:ro & plugins_job=$$!; \
 	archive skills.tar.gz skill --volume ./librechat/skill:/backup/skill:ro & skills_job=$$!; \
@@ -308,6 +313,7 @@ backup: ## Back up all data, .env, librechat.override.yaml, certs and vpn/wg0.co
 	fi; \
 	wait_job "$$mongo_job" "the $(MONGO_DATABASE) database"; \
 	wait_job "$$files_job" "LibreChat uploads and images"; \
+	wait_job "$$attachments_job" "chat attachments"; \
 	wait_job "$$data_job" "data/"; \
 	wait_job "$$plugins_job" "librechat/plugins/"; \
 	wait_job "$$skills_job" "librechat/skill/"; \
@@ -339,7 +345,7 @@ restore: ## Replace all data, certs and vpn/wg0.conf with a backup, .env stays (
 	fi; \
 	backup="$(patsubst %/,%,$(BACKUP))"; \
 	if [ "$(CONFIRM)" != "yes" ]; then \
-		echo "Refusing without CONFIRM=yes: the $(MONGO_DATABASE) database, LibreChat uploads and images, the data workspace, the plugins, the skills, FileBrowser's database, the TLS certs, the Let's Encrypt state and vpn/wg0.conf would be replaced by $$backup"; \
+		echo "Refusing without CONFIRM=yes: the $(MONGO_DATABASE) database, LibreChat uploads and images, the chat attachments, the data workspace, the plugins, the skills, FileBrowser's database, the TLS certs, the Let's Encrypt state and vpn/wg0.conf would be replaced by $$backup"; \
 		exit 1; \
 	fi; \
 	for file in SHA256SUMS manifest.env mongo.archive.gz librechat-files.tar.gz; do \
@@ -363,10 +369,14 @@ restore: ## Replace all data, certs and vpn/wg0.conf with a backup, .env stays (
 		input="$$1"; \
 		cleared="$$2"; \
 		shift 2; \
-		$(ARCHIVE_RUN) -i "$$@" --entrypoint sh "$$mongodb_image" -c "find $$cleared -mindepth 1 -delete && tar --extract --gzip --file=- --numeric-owner -C /restore" < "$$backup/$$input"; \
+		$(ARCHIVE_RUN) -i "$$@" --entrypoint sh "$$mongodb_image" -c "find $$cleared -mindepth 1 ! -path /restore/attachments/chats ! -path /restore/data/.attachments -delete && tar --extract --gzip --file=- --numeric-owner -C /restore" < "$$backup/$$input"; \
 	}; \
 	uploads_volume=$$(project_volume librechat_uploads); \
 	images_volume=$$(project_volume librechat_images); \
+	attachments_volume=; \
+	if [ -f "$$backup/attachments.tar.gz" ]; then \
+		attachments_volume=$$(project_volume librechat_attachments); \
+	fi; \
 	filebrowser_volume=; \
 	if [ -f "$$backup/filebrowser.tar.gz" ]; then \
 		filebrowser_volume=$$(project_volume filebrowser_db); \
@@ -389,6 +399,12 @@ restore: ## Replace all data, certs and vpn/wg0.conf with a backup, .env stays (
 		$(COMPOSE) exec -T mongodb bash -c 'mongorestore --quiet $(MONGO_TOOLS_AUTH) --nsInclude "$(MONGO_DATABASE).*" --archive --gzip --stopOnError' < "$$backup/mongo.archive.gz"; \
 	} & mongo_job=$$!; \
 	replace librechat-files.tar.gz "/restore/uploads /restore/client/public/images" --user 0:0 --volume "$$uploads_volume:/restore/uploads" --volume "$$images_volume:/restore/client/public/images" & files_job=$$!; \
+	attachments_job=; \
+	if [ -n "$$attachments_volume" ]; then \
+		replace attachments.tar.gz /restore/attachments --user 0:0 --volume "$$attachments_volume:/restore/attachments" & attachments_job=$$!; \
+	else \
+		echo "No chat attachments in $$backup, so they stay as they are"; \
+	fi; \
 	data_job=; \
 	if [ -f "$$backup/data.tar.gz" ]; then \
 		replace data.tar.gz /restore/data --user 0:0 --volume ./data:/restore/data & data_job=$$!; \
@@ -422,6 +438,7 @@ restore: ## Replace all data, certs and vpn/wg0.conf with a backup, .env stays (
 	failed=; \
 	wait_job "$$mongo_job" "the $(MONGO_DATABASE) database"; \
 	wait_job "$$files_job" "LibreChat uploads and images"; \
+	wait_job "$$attachments_job" "chat attachments"; \
 	wait_job "$$data_job" "data/"; \
 	wait_job "$$plugins_job" "librechat/plugins/"; \
 	wait_job "$$skills_job" "librechat/skill/"; \

@@ -45,7 +45,7 @@ Use shell_execute for work that finishes within seconds to a few minutes (defaul
 
 ### Files and results
 
-Work under /root/data, a folder per task. For a long task keep a short progress.md so you can pick up where you left off. The user adds inputs through Files — a file attached to a chat message does not reach the sandbox, so if they paste one and you can't find it, ask them to upload it in Files.
+Work under /root/data, a folder per task. For a long task keep a short progress.md so you can pick up where you left off. The user adds inputs through Files or attaches them to a message, which then lists their paths in /root/data/.attachments/. If they mention a file you can't find, ask them to upload it in Files.
 
 Deliver results as files in /root/data. To show the user an image inline, such as a chart or a screenshot, open it with file_view_image and it appears in the chat. To point the user to a file or folder, give a Markdown link, not a bare path: /root/data/demo/hello.md becomes [hello.md](/files/files/data/demo/hello.md). It opens the file manager — it's not a direct file URL and won't render as a Markdown image.
 

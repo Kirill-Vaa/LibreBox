@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 from config.constants import BYTES_PER_MIB
 from domain.exceptions import FileTooLargeError, WorkspaceFileError
 from domain.models import DirectoryResult, DirectoryTreeResult, FileEditResult, FileReadResult, FileSearchMode, FileSearchResult, FileWriteResult
-from domain.workspace import resolve_workspace_path, to_workspace_relative
+from domain.workspace import resolve_workspace_path, resolve_writable_workspace_path, to_workspace_relative
 from infrastructure.fs.beneath import make_directory_beneath, open_beneath
 from services.file_constants import FILE_EDIT_MAX_BYTES, FILE_READ_BINARY_SNIFF_BYTES, FILE_READ_LINE_CUT_RESERVE_CHARS, FILE_READ_MAX_BYTES, FILE_READ_MAX_CONTENT_CHARS, FILE_READ_NUL_CODEC_PREFIXES
 from services.file_operations import READ_CHUNK_BYTES, read_all, replace_file, require_regular_file, run_file_operation
@@ -115,18 +115,18 @@ class FileService:
         return await run_file_operation(path, self._read_sync, target, path, offset, limit, encoding)
 
     async def write(self, path: str, content: str, should_create_dirs: bool, encoding: str) -> FileWriteResult:
-        target = resolve_workspace_path(path)
+        target = resolve_writable_workspace_path(path)
         return await run_file_operation(path, self._write_sync, target, path, content, should_create_dirs, encoding)
 
     async def edit(self, path: str, old_string: str, new_string: str, should_replace_all: bool, encoding: str) -> FileEditResult:
-        target = resolve_workspace_path(path)
+        target = resolve_writable_workspace_path(path)
         return await run_file_operation(path, self._edit_sync, target, path, old_string, new_string, should_replace_all, encoding)
 
     async def search(self, pattern: str, path: str, glob: str | None, mode: FileSearchMode, max_results: int) -> FileSearchResult:
         return await search_workspace(pattern, path, glob, mode, max_results)
 
     async def create_directory(self, path: str, should_create_parents: bool) -> DirectoryResult:
-        target = resolve_workspace_path(path)
+        target = resolve_writable_workspace_path(path)
         await run_file_operation(path, make_directory_beneath, to_workspace_relative(target), should_create_parents, path)
         return DirectoryResult(path=str(target))
 

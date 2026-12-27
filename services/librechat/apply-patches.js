@@ -5,6 +5,13 @@ const fs = require("fs");
 const API_PATH = "/app/packages/api/dist/index.cjs";
 const AGENTS_GRAPH_PATH = "/app/node_modules/@librechat/agents/dist/cjs/graphs/Graph.cjs";
 const AGENTS_TOOL_CONTENT_PATH = "/app/node_modules/@librechat/agents/dist/cjs/utils/toolContent.cjs";
+const AGENT_CLIENT_PATH = "/app/api/server/controllers/agents/client.js";
+const SANDBOX_ATTACHMENTS = 'require("/app/libre-box/sandbox-attachments.js")';
+const LOCAL_IMAGES_PATH = "/app/api/server/services/Files/Local/images.js";
+const SERVER_PATH = "/app/api/server/index.js";
+const LOCAL_CRUD_PATH = "/app/api/server/services/Files/Local/crud.js";
+const FILE_PROCESS_PATH = "/app/api/server/services/Files/process.js";
+const DATA_SCHEMAS_PATH = "/app/packages/data-schemas/dist/index.cjs";
 
 const patches = [
   {
@@ -164,6 +171,117 @@ const patches = [
         path: API_PATH,
         search: "staleJobTimeout: options?.staleJobTimeout ?? 12e5",
         replacement: "staleJobTimeout: options?.staleJobTimeout ?? 9e7",
+      },
+    ],
+  },
+  {
+    name: "Chat attachments reach the sandbox",
+    edits: [
+      {
+        path: AGENT_CLIENT_PATH,
+        search: "const formattedMessages = orderedMessages.map((message, i) => {",
+        replacement: `const sandboxContexts = await ${SANDBOX_ATTACHMENTS}.prepare({ client: this, messages: orderedMessages, getFiles: db.getFiles });\n    const formattedMessages = orderedMessages.map((message, i) => {`,
+      },
+      {
+        path: AGENT_CLIENT_PATH,
+        search: "applyAttachmentOnlyText(formattedMessage, turnFiles);",
+        replacement: `applyAttachmentOnlyText(formattedMessage, turnFiles);\n      const sandboxContext = sandboxContexts.get(message.messageId);\n      if (sandboxContext) prependFileContext(formattedMessage, sandboxContext);`,
+      },
+      {
+        path: API_PATH,
+        search: "\tif (pseudo.fileContext) prependFileContext(formatted, pseudo.fileContext);",
+        replacement: `\tif (pseudo.fileContext) prependFileContext(formatted, pseudo.fileContext);\n\tconst sandboxContext = await ${SANDBOX_ATTACHMENTS}.describeFiles(client, fileDocs);\n\tif (sandboxContext) prependFileContext(formatted, sandboxContext);`,
+      },
+    ],
+  },
+  {
+    name: "Image originals are kept for the sandbox",
+    edits: [
+      {
+        path: LOCAL_IMAGES_PATH,
+        search: "  await fs.promises.unlink(inputFilePath);\n  const filepath = toLocalUrlPath('images', req.user.id, fileName);",
+        replacement: `  await ${SANDBOX_ATTACHMENTS}.saveImageOriginal(req, file_id, inputBuffer);\n  await fs.promises.unlink(inputFilePath);\n  const filepath = toLocalUrlPath('images', req.user.id, fileName);`,
+      },
+    ],
+  },
+  {
+    name: "Sandbox-only uploads skip the model limits",
+    edits: [
+      {
+        path: SERVER_PATH,
+        search: "  app.use('/api/files', await routes.files.initialize());",
+        replacement: `  app.use(
+    "/api/sandbox-upload",
+    ${SANDBOX_ATTACHMENTS}.createUploadRouter({
+      getAppConfig,
+      getRetentionExpiry: require("~/server/services/Files/retention").getRetentionExpiry,
+      middleware: require("~/server/middleware"),
+      models: require("~/models"),
+    }),
+  );
+  app.use('/api/files', await routes.files.initialize());`,
+      },
+      {
+        path: API_PATH,
+        search: "\t/** Filter files based on individual file size and MIME type */\n\tlet filteredFiles = files;",
+        replacement: `\tif (files.some(${SANDBOX_ATTACHMENTS}.isSandboxOnlyFile)) {
+\t\tconst admittedFiles = new Set(filterFilesByEndpointRuntimeConfig(appConfig, {
+\t\t\t...params,
+\t\t\tfiles: files.filter((file) => !${SANDBOX_ATTACHMENTS}.isSandboxOnlyFile(file))
+\t\t}));
+\t\treturn files.filter((file) => admittedFiles.has(file) || ${SANDBOX_ATTACHMENTS}.isSandboxOnlyFile(file));
+\t}
+\t/** Filter files based on individual file size and MIME type */
+\tlet filteredFiles = files;`,
+      },
+      {
+        path: API_PATH,
+        search: "\t\tconst bytes = file.bytes ?? 0;\n\t\tif (totalSizeLimit != null && totalSizeLimit > 0 && consumed + bytes > totalSizeLimit) continue;",
+        replacement: `\t\tconst bytes = ${SANDBOX_ATTACHMENTS}.countedBytes(file);\n\t\tif (totalSizeLimit != null && totalSizeLimit > 0 && consumed + bytes > totalSizeLimit) continue;`,
+      },
+      {
+        path: API_PATH,
+        search: "\t\ttotal += file.bytes ?? 0;",
+        replacement: `\t\ttotal += ${SANDBOX_ATTACHMENTS}.countedBytes(file);`,
+      },
+      {
+        path: LOCAL_CRUD_PATH,
+        search: "    const filepath = stripCacheBust(requestedFilepath);\n    if (filepath.includes('/uploads/')) {",
+        replacement: `    const filepath = stripCacheBust(requestedFilepath);
+    if (filepath.startsWith("/attachments/")) {
+      return await ${SANDBOX_ATTACHMENTS}.openSandboxFileStream(filepath);
+    }
+    if (filepath.includes('/uploads/')) {`,
+      },
+      {
+        path: API_PATH,
+        search: "\t\tif (!subfolder && parts[0] === librechat_data_provider.EModelEndpoint.agents) {",
+        replacement: `\t\tif (cleanFilepath.startsWith("/attachments/")) return;\n\t\tif (!subfolder && parts[0] === librechat_data_provider.EModelEndpoint.agents) {`,
+      },
+    ],
+  },
+  {
+    name: "Deleted files and chats leave the sandbox",
+    edits: [
+      {
+        path: FILE_PROCESS_PATH,
+        search: "      deleteFiles: db.deleteFiles,",
+        replacement: `      deleteFiles: ${SANDBOX_ATTACHMENTS}.withOriginalCleanup(db.deleteFiles),`,
+      },
+      {
+        path: DATA_SCHEMAS_PATH,
+        search: "\t\t\treturn {\n\t\t\t\t...deleteConvoResult,\n\t\t\t\tmessages: deleteMessagesResult,\n\t\t\t\tconversationIds\n\t\t\t};",
+        replacement: `\t\t\tawait ${SANDBOX_ATTACHMENTS}.removeConversations(deletedConversations.map((conversation) => conversation.conversationId));
+\t\t\treturn {
+\t\t\t\t...deleteConvoResult,
+\t\t\t\tmessages: deleteMessagesResult,
+\t\t\t\tconversationIds
+\t\t\t};`,
+      },
+      {
+        path: SERVER_PATH,
+        search: "  startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });",
+        replacement: `  startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });\n  ${SANDBOX_ATTACHMENTS}.startSweep();`,
       },
     ],
   },

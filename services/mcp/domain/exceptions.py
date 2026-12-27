@@ -1,6 +1,6 @@
 from mcp.server.mcpserver.exceptions import ToolError
 
-from config.constants import BYTES_PER_MIB, WORKSPACE_PATH
+from config.constants import ATTACHMENTS_PATH, BYTES_PER_MIB, WORKSPACE_PATH
 
 
 class SandboxError(ToolError):
@@ -38,6 +38,11 @@ class PathTraversalError(SandboxError):
 
 class WorkspaceFileError(SandboxError):
     pass
+
+
+class ReadOnlyAttachmentError(WorkspaceFileError):
+    def __init__(self, path: str) -> None:
+        super().__init__(f"{path} is inside {ATTACHMENTS_PATH}, where chat attachments are read-only. Copy the file into your task folder and change the copy.")
 
 
 class NotRegularFileError(WorkspaceFileError):

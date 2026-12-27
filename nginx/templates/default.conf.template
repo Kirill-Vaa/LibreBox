@@ -240,6 +240,23 @@ server {
         expires 1h;
     }
 
+    location = /libre-box/sandbox-upload.js {
+        alias /etc/nginx/assets/sandbox-upload.js;
+        expires 1h;
+    }
+
+    location = /api/sandbox-upload {
+        client_max_body_size 32m;
+
+        proxy_pass http://librechat;
+
+        proxy_send_timeout 3600s;
+        proxy_read_timeout 3600s;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_cache off;
+    }
+
     location ~* ^/api/auth/ {
         limit_req zone=req_login burst=10 nodelay;
         client_max_body_size 1m;
@@ -280,7 +297,7 @@ server {
         proxy_buffering off;
         proxy_cache off;
 
-        sub_filter "</head>" "<script src=\"/libre-box/inject.js\" defer></script></head>";
+        sub_filter "</head>" "<script src=\"/libre-box/inject.js\" defer></script><script src=\"/libre-box/sandbox-upload.js\"></script></head>";
         sub_filter_once on;
     }
 }

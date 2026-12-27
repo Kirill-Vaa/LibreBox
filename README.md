@@ -13,7 +13,7 @@ Give your AI agents their own computer. LibreBox runs [LibreChat](https://librec
 
 Two things to know before you start:
 
-- The sandbox is isolated from your machine. It is a separate container that shares only the `data/` folder with the host and, by default, reaches only the public internet (see [What keeps the sandbox contained](#what-keeps-the-sandbox-contained)).
+- The sandbox is isolated from your machine. It is a separate container that shares only the `data/` folder with the host and gets a read-only view of chat attachments from a Docker volume. By default it reaches only the public internet (see [What keeps the sandbox contained](#what-keeps-the-sandbox-contained)).
 - LibreBox is meant for one person. All accounts share the same sandbox, files and browser (see [What LibreBox does not isolate](#what-librebox-does-not-isolate)).
 
 ## What you get
@@ -38,10 +38,19 @@ A server the agent starts is reachable only inside the sandbox, so you open it i
 
 Everything the agent saves in its workspace appears in Files. The folder icon in the LibreChat sidebar opens `/files/`, a [FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser) view of `data/`, where you can upload inputs for the agent, preview and download what it produced or edit a text file. Like the Browser view, Files uses your LibreChat session, so there is no second password.
 
-- Files attached to a chat message don't reach the sandbox, because LibreChat stores them outside `data/`. Upload them through Files instead.
 - playwright-cli saves screenshots and page snapshots in `data/.playwright-cli/` unless the agent names another file. Files shows hidden folders like this one.
 
 <!-- Demo 3 -->
+
+### Chat attachments in the sandbox
+
+A file you attach to a message also reaches the sandbox, when the chat uses it through the Sandbox entry in the + menu or through an agent with LibreBoxMCP tools. The message tells the agent the file's path in `/root/data/.attachments/<chat id>/`, which every tool and background job can read and Files shows. Nothing in the sandbox or in Files can change or delete that folder, so the agent copies a file into its task folder before it edits it.
+
+The sandbox gets each image as you picked it, at full size and with its EXIF data, while the model gets the smaller PNG that LibreChat makes from it. To keep the original, `librechat/librechat.yaml` turns off LibreChat's Resize images before upload setting. HEIC photos are the exception: the browser converts them to JPEG before uploading.
+
+The icon next to + in the message box uploads files to the sandbox only. The model gets their paths but not their contents, so LibreChat's limits on file types and sizes don't apply, and a file can be up to 10 GiB. It uploads in 16 MiB pieces and continues where it stopped after a dropped connection, and the message waits until the upload finishes. Such a file appears in the chat like any other attachment, but downloads from the chat only up to 512 MiB, so download a larger one from Files.
+
+Deleting a chat removes its folder from the sandbox, and deleting a file in LibreChat removes the file. A temporary chat's attachments go when LibreChat deletes the chat, and anything left without its chat or file is removed a day later.
 
 ### LibreChat, configured for agents
 
@@ -58,7 +67,7 @@ LibreChat's code interpreter and RAG file search are not set up.
 
 ## Requirements
 
-- Docker: Docker Engine with the Compose plugin on Linux, or Docker Desktop on macOS. On Linux, your user needs access to Docker, for example through the `docker` group.
+- Docker: Docker Engine with the Compose plugin on Linux, or Docker Desktop on macOS. Use versions that support `volume.subpath` mounts. On Linux, your user needs access to Docker, for example through the `docker` group.
 - Host tools: `bash`, `git`, `make` and `openssl`.
 - Architecture: x86-64 or ARM64, including Apple Silicon. The sandbox image is built natively for the host, as `linux/amd64` or `linux/arm64`, so it runs without emulation.
 - Kernel: Linux 5.6 or newer for the agent's file tools, and 6.2 or newer with Landlock (the kernel's sandboxing feature) for the file search tool. Without Landlock, the agent searches through `shell_execute` instead. Docker Desktop's VM meets both. On a Linux host, `uname -r` shows the kernel version.
@@ -385,7 +394,7 @@ How the VPN behaves:
 
 ### Sandbox tools
 
-The file and directory tools work only inside `/root/data`. `shell_execute` and the background tools can use any path in the sandbox.
+The file and directory tools work only inside `/root/data`, and the ones that write refuse the chat attachments in `/root/data/.attachments`. `shell_execute` and the background tools can use any path in the sandbox.
 
 | Tool | What it does | Limits |
 | --- | --- | --- |
@@ -489,7 +498,7 @@ Data and certificates:
 | `make data-size` | Show how much space `data/` takes. |
 | `make clear-logs` | Empty the log files under `logs/` if the stack is running, or delete them if it is down. |
 | `make cert-issue EMAIL=you@example.com` | Get a Let's Encrypt certificate and start its renewal (see [Certificates](#certificates)). |
-| `make clean CONFIRM=yes` | Remove the containers and the Docker volumes (see [Where data lives](#where-data-lives)). `backups/`, `data/`, `logs/`, `.env`, the certificate files and the built images stay. |
+| `make clean CONFIRM=yes` | Remove the containers and the Docker volumes, including chat attachments (see [Where data lives](#where-data-lives)). `backups/`, `data/`, `logs/`, `.env`, the certificate files and the built images stay. |
 
 ### Deleting an account
 
@@ -505,10 +514,11 @@ make up
 
 | Location | Contents |
 | --- | --- |
+| `librechat_attachments` volume | Stores chat attachments and unfinished uploads. Only `chats/` is visible in the sandbox and Files, at `data/.attachments/` (read-only). |
 | `backups/` | Output of `make backup`. |
 | `data/` | The agent's workspace, also shown in Files. No `make` target deletes it, though `make restore` replaces its contents. |
 | `logs/` | Log files of auth-gate, LibreChat, the MCP server and nginx, each in a folder of its own. |
-| Docker volumes | MongoDB, LibreChat's uploads and images, FileBrowser's database, and certbot's account and renewal state. `make clean CONFIRM=yes` deletes them. |
+| Other Docker volumes | MongoDB, LibreChat's uploads and images, FileBrowser's database, and certbot's account and renewal state. |
 
 The log files rotate differently. LibreChat starts a new file every day or at 20 MB and keeps 14 days. The MCP server and auth-gate start a new file at 100 MB and keep 14 days. nginx never rotates its two files, so they grow until `make clear-logs`.
 
@@ -520,7 +530,7 @@ Container filesystems, including anything installed in the sandbox outside `data
 
 - `.env`.
 - certbot's account and renewal state, once `make cert-issue` has created it.
-- `data/`, `librechat/plugins/` and `librechat/skill/`, as archives.
+- The chat attachments volume, `data/`, `librechat/plugins/` and `librechat/skill/`, as archives.
 - FileBrowser's database. FileBrowser stops for a few seconds while it is copied.
 - LibreChat's uploads and images.
 - `librechat/librechat.override.yaml`, once you have added it.
@@ -612,6 +622,7 @@ Each service runs in one container. The service name is the one `make logs-<serv
 | Service | Role | Memory limit |
 | --- | --- | --- |
 | `admin-panel` | LibreChat admin panel at `/admin/`, built from the `main` branch of its repository. | 256 MiB |
+| `attachments-init` | Prepares the chat attachments volume and exits before its consumers start. | 128 MiB |
 | `auth-gate` | Confirms a LibreChat session before nginx serves `/browser/` or `/files/`. | 256 MiB |
 | `browser-view` | noVNC viewer of the sandbox's display at `/browser/`. | 256 MiB |
 | `certbot` | Renews the Let's Encrypt certificate. It runs only after `make cert-issue`. | 256 MiB |
@@ -627,10 +638,11 @@ Each service runs in one container. The service name is the one `make logs-<serv
 
 ### LibreChat image
 
-The `librechat` service runs `libre-box-librechat:local`, which `services/librechat/Dockerfile` builds on the upstream image named in `LIBRECHAT_BASE_IMAGE`. It adds two scripts:
+The `librechat` service runs `libre-box-librechat:local`, which `services/librechat/Dockerfile` builds on the upstream image named in `LIBRECHAT_BASE_IMAGE`. It adds three scripts:
 
 - `merge-config.js` runs before LibreChat on every start. It merges `librechat.override.yaml` into `librechat.yaml` and writes the result to `/tmp/librechat.yaml`, which LibreChat reads through `CONFIG_PATH` (see [Local LibreChat config](#local-librechat-config)).
-- `apply-patches.js` runs once, during the build, and patches LibreChat's code. It has five patches, listed by the names the build prints. The first three are about tool images.
+- `sandbox-attachments.js` copies chat attachments to the `librechat_attachments` volume and receives the sandbox-only uploads (see [Chat attachments in the sandbox](#chat-attachments-in-the-sandbox)). nginx adds the upload icon to LibreChat's pages with the script `nginx/assets/sandbox-upload.js`.
+- `apply-patches.js` runs once, during the build, and patches LibreChat's code. It has nine patches, listed by the names the build prints. The first three are about tool images, and the last four connect `sandbox-attachments.js`.
   - **MCP tool images reach every provider.** Images from MCP tools, such as a screenshot from `file_view_image`, reach the model as images with every provider. Upstream does this only for the providers it knows by name, so a custom endpoint such as Groq gets the image as base64 text, and it leaves images out for DeepSeek. A model that can't read images now fails on such a result instead.
   - **Large tool images are not dropped.** Without this patch the model got only the text note of a sheet or screenshot of a few hundred KB, or `[omitted 1 oversized atomic tool-content block: image_url]`, and kept reopening it. It removes two limits of the agents library. Images still have to fit the provider's own size limit and the remaining context.
     - Images no longer count against the tool-result character limit, for the main model and for fallback models. Upstream gives images half of that limit, about 200,000 base64 characters per batch of tool calls.
@@ -638,6 +650,10 @@ The `librechat` service runs `libre-box-librechat:local`, which `services/librec
   - **Tool images stay visible for the whole turn.** Upstream sends a tool's images to the model only on the step right after the call, so the agent couldn't compare images opened one by one. With the patch they stay until the agent finishes its reply. Images from earlier replies are still not sent again. The newest batch of tool calls always tries to keep its images. Older batches are dropped oldest first, five at a time, when there are more than 20 images, more than 20,000,000 base64 characters or too little context left. Images give way to text: they are dropped before any message is. Every step sends them again, which costs input tokens. A provider that accepts fewer images per request can reject a turn with many of them.
   - **Every MCP tool gets an intent label.** This covers tools from the sandbox, Composio or any other server. Upstream adds the label on its own only to LibreChat's built-in tools, and each MCP tool needs Intent label turned on in the agent. With the patch the agent writes one sentence about what each call is about to do, and the call's card shows it instead of the tool name. A tool saved with `describe_intent: false` in the agent's tool options gets no label. Each label costs a few tokens per tool on every request.
   - **A silent turn survives a day-long tool call.** Applied in two places, it lets a chat turn stay silent for 25 hours instead of 20 minutes before LibreChat drops it as hung. Without it, a `background_wait` longer than 20 minutes would end the turn. The cost is that a turn that really hangs keeps its spinner for up to 25 hours, until you stop it.
+  - **Chat attachments reach the sandbox.** Before each turn of a chat that uses the sandbox, the files of its messages are linked into the chat's folder, and each message tells the model their paths. This also covers messages sent while the agent is still answering.
+  - **Image originals are kept for the sandbox.** LibreChat deletes an uploaded image once it has made the smaller copy for the model, so the patch saves the original first.
+  - **Sandbox-only uploads skip the model limits.** It adds the upload route at `/api/sandbox-upload` and leaves sandbox-only files out of LibreChat's file size, type and total limits, since the model never receives them.
+  - **Deleted files and chats leave the sandbox.** Deleting a file in LibreChat removes its copy, deleting a chat removes its folder, and the server starts the hourly cleanup of anything left over.
 
 Each patch replaces one or more exact pieces of code. When a LibreChat upgrade changes that code, the build stops with `LibreChat changed the patched code` and names the patch and the edit, so no image is built without it. Update or remove the patch in `apply-patches.js` and run `make reload` again.
 
@@ -647,7 +663,8 @@ Each patch replaces one or more exact pieces of code. When a LibreChat upgrade c
 
 - Only nginx publishes ports on the host. The admin panel, auth-gate, FileBrowser, the MCP server, MongoDB and the noVNC viewer sit only on internal Docker networks, and MongoDB is reachable only from auth-gate and LibreChat.
 - The MCP server has no Docker socket. The Docker API proxy holds the socket and passes on only ping, version, inspect and non-privileged `exec` calls for the sandbox container, so the MCP server can't create or reconfigure containers.
-- `/browser/` and `/files/` need a LibreChat session. auth-gate checks the signature of the `refreshToken` cookie with `JWT_REFRESH_SECRET`, looks the session up in MongoDB and remembers a confirmed session for 10 seconds, so both stop working at most 10 seconds after you sign out. A Browser view that is already open stays connected, because the session is checked only when it connects.
+- `/api/sandbox-upload`, `/browser/` and `/files/` verify the `refreshToken` signature with `JWT_REFRESH_SECRET` and cache confirmed MongoDB sessions for 10 seconds. Signing out blocks new access within 10 seconds but leaves open Browser connections intact. Uploads also require the LibreChat origin.
+- Chat attachments use a separate Docker volume. The sandbox, MCP server and Files mount only `chats/`, read-only.
 - The file tools open every path relative to `/root/data` with `openat2` and `RESOLVE_BENEATH`, so `..` and symlinks can't lead them outside, and they don't write through symlinks. `file_search` runs `fd` and `rg` under Landlock with read-only access to the workspace.
 - The sandbox has no route to anything but the egress gateway (see [Sandbox network](#sandbox-network)).
 - By default the sandbox is limited to 4 CPUs, 8 GiB of memory and 4096 processes and threads.
@@ -655,7 +672,7 @@ Each patch replaces one or more exact pieces of code. When a LibreChat upgrade c
 
 ### What LibreBox does not isolate
 
-- LibreBox is meant for one person, so all accounts share one sandbox, one `data/` folder, one browser and one list of background jobs. Every account is an admin in Files, which deletes without asking for confirmation, and every account can type into the live browser. Create accounts only for people you would trust with all of that.
+- LibreBox is meant for one person, so all accounts share one sandbox, one `data/` folder, one browser and one list of background jobs. Every account is an admin in Files, which deletes without asking for confirmation, and every account can type into the live browser. The attachments of every account's chats share one folder in the sandbox too, where any agent and any account in Files can read them. Create accounts only for people you would trust with all of that.
 - Inside the sandbox the agent is root and has the `NET_ADMIN`, `NET_RAW` and `SYS_PTRACE` capabilities. The container boundary and the network rules are what contain it.
 - The sandbox can reach every public address, including your server's own public IP, unless you add it to `EGRESS_BLOCK_CIDRS`.
 - Whatever the agent can read, it can also send to the internet, so keep secrets it doesn't need out of `data/` and out of the chat.
@@ -729,12 +746,12 @@ docker-compose.vpn.yml  VPN overlay, added by make up-vpn
 docker-compose.yml      the stack
 librechat/              LibreChat's config files, the skills and the plugins
 Makefile                the make targets
-nginx/                  nginx config, TLS certificates and the sidebar script
+nginx/                  nginx config, TLS certificates and the scripts added to LibreChat's pages
 services/browser-view/  noVNC viewer for the sandbox's display
 services/certbot/       Let's Encrypt issue and renewal script
 services/egress/        egress gateway (iptables and dnsmasq)
 services/filebrowser/   FileBrowser config
-services/librechat/     LibreChat image: config merge and code patches
+services/librechat/     LibreChat image: chat attachments, code patches and config merge
 services/mcp/           MCP server, auth-gate and Docker API proxy (Python)
 services/sandbox/       sandbox image: Dockerfile and install scripts
 vpn/                    files for the WireGuard overlay

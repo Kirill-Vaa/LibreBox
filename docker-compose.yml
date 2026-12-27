@@ -13,6 +13,32 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
+  attachments-init:
+    image: alpine:latest
+    container_name: libre-box-attachments-init
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["mkdir -p /attachments/chats && chown 1000:1000 /attachments /attachments/chats"]
+    volumes:
+      - librechat_attachments:/attachments
+    read_only: true
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+    network_mode: none
+    stop_grace_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          pids: 64
+
   mongodb:
     image: mongo:9.0
     container_name: libre-box-mongodb
@@ -49,6 +75,8 @@ services:
     command: ["node", "api/server/index.js"]
     init: true
     depends_on:
+      attachments-init:
+        condition: service_completed_successfully
       mongodb:
         condition: service_healthy
     env_file:
@@ -78,6 +106,7 @@ services:
       - ./librechat:/app/libre-box/config:ro
       - ./librechat/plugins:/app/plugins:ro
       - ./librechat/skill:/app/skill:ro
+      - librechat_attachments:/app/attachments
       - librechat_images:/app/client/public/images
       - librechat_uploads:/app/uploads
       - ./logs/librechat:/app/logs
@@ -157,10 +186,18 @@ services:
       MAKEFLAGS: -j${SANDBOX_CPU_LIMIT:-4}
       OMP_NUM_THREADS: ${SANDBOX_CPU_LIMIT:-4}
     depends_on:
+      attachments-init:
+        condition: service_completed_successfully
       egress:
         condition: service_healthy
     volumes:
       - ./data:/root/data
+      - type: volume
+        source: librechat_attachments
+        target: /root/data/.attachments
+        read_only: true
+        volume:
+          subpath: chats
       - x11_socket:/tmp/.X11-unix
     shm_size: ${SANDBOX_SHM_SIZE:-1gb}
     dns:
@@ -253,6 +290,12 @@ services:
       OUTPUT_CHAR_LIMIT: ${OUTPUT_CHAR_LIMIT:-100000}
     volumes:
       - ./data:/root/data
+      - type: volume
+        source: librechat_attachments
+        target: /root/data/.attachments
+        read_only: true
+        volume:
+          subpath: chats
       - ./logs/mcp:/app/logs
     read_only: true
     restart: unless-stopped
@@ -343,10 +386,19 @@ services:
     image: gtstef/filebrowser:latest
     container_name: libre-box-filebrowser
     user: "0:0"
+    depends_on:
+      attachments-init:
+        condition: service_completed_successfully
     environment:
       FILEBROWSER_CONFIG: /config/config.yaml
     volumes:
       - ./data:/srv
+      - type: volume
+        source: librechat_attachments
+        target: /srv/.attachments
+        read_only: true
+        volume:
+          subpath: chats
       - ./services/filebrowser/config.yaml:/config/config.yaml:ro
       - filebrowser_db:/database
       - filebrowser_cache:/cache
@@ -467,6 +519,8 @@ volumes:
   filebrowser_cache:
     driver: local
   filebrowser_db:
+    driver: local
+  librechat_attachments:
     driver: local
   librechat_images:
     driver: local
