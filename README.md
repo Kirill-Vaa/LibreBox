@@ -148,7 +148,7 @@ For regular work, create an agent, so that the sandbox tools stay attached to it
 
 To chat with the agent, select it in the model menu at the top of a new chat. To apply a skill yourself, type `$` in the message box and pick it.
 
-The shield icon next to the globe, labeled Admin, opens the [LibreChat admin panel](https://github.com/LibreChat-AI/admin-panel) at `/admin/`, which only accounts with LibreChat's admin role can use.
+The [LibreChat admin panel](https://github.com/LibreChat-AI/admin-panel) is at `/admin/`, which only accounts with LibreChat's admin role can use.
 
 ## Running on a server
 
@@ -642,7 +642,7 @@ The `librechat` service runs `libre-box-librechat:local`, which `services/librec
 
 - `merge-config.js` runs before LibreChat on every start. It merges `librechat.override.yaml` into `librechat.yaml` and writes the result to `/tmp/librechat.yaml`, which LibreChat reads through `CONFIG_PATH` (see [Local LibreChat config](#local-librechat-config)).
 - `sandbox-attachments.js` copies chat attachments to the `librechat_attachments` volume and receives the sandbox-only uploads (see [Chat attachments in the sandbox](#chat-attachments-in-the-sandbox)). nginx adds the upload icon to LibreChat's pages with the script `nginx/assets/sandbox-upload.js`.
-- `apply-patches.js` runs once, during the build, and patches LibreChat's code. It has nine patches, listed by the names the build prints. The first three are about tool images, and the last four connect `sandbox-attachments.js`.
+- `apply-patches.js` runs once, during the build, and patches LibreChat's code. It has ten patches, listed by the names the build prints. The first three are about tool images, the four from Chat attachments reach the sandbox on connect `sandbox-attachments.js`, and the last one changes the web client.
   - **MCP tool images reach every provider.** Images from MCP tools, such as a screenshot from `file_view_image`, reach the model as images with every provider. Upstream does this only for the providers it knows by name, so a custom endpoint such as Groq gets the image as base64 text, and it leaves images out for DeepSeek. A model that can't read images now fails on such a result instead.
   - **Large tool images are not dropped.** Without this patch the model got only the text note of a sheet or screenshot of a few hundred KB, or `[omitted 1 oversized atomic tool-content block: image_url]`, and kept reopening it. It removes two limits of the agents library. Images still have to fit the provider's own size limit and the remaining context.
     - Images no longer count against the tool-result character limit, for the main model and for fallback models. Upstream gives images half of that limit, about 200,000 base64 characters per batch of tool calls.
@@ -654,8 +654,9 @@ The `librechat` service runs `libre-box-librechat:local`, which `services/librec
   - **Image originals are kept for the sandbox.** LibreChat deletes an uploaded image once it has made the smaller copy for the model, so the patch saves the original first.
   - **Sandbox-only uploads skip the model limits.** It adds the upload route at `/api/sandbox-upload` and leaves sandbox-only files out of LibreChat's file size, type and total limits, since the model never receives them.
   - **Deleted files and chats leave the sandbox.** Deleting a file in LibreChat removes its copy, deleting a chat removes its folder, and the server starts the hourly cleanup of anything left over.
+  - **Browser and Files links in the sidebar.** It adds the globe and folder icons to the sidebar and to the mobile menu's header. They are built from LibreChat's own button, tooltip and icon animations. The build gives the patched client file a new name, so that browsers don't keep using a cached copy of the old one.
 
-Each patch replaces one or more exact pieces of code. When a LibreChat upgrade changes that code, the build stops with `LibreChat changed the patched code` and names the patch and the edit, so no image is built without it. Update or remove the patch in `apply-patches.js` and run `make reload` again.
+Each patch replaces exact pieces of LibreChat's code. If an upgrade changes them, the build stops and names the patch and the edit to update in `apply-patches.js`. The sidebar links are the most likely to need this, because they rely on file and function names in LibreChat's minified client, which can change with any new build.
 
 ## Security
 
@@ -746,7 +747,7 @@ docker-compose.vpn.yml  VPN overlay, added by make up-vpn
 docker-compose.yml      the stack
 librechat/              LibreChat's config files, the skills and the plugins
 Makefile                the make targets
-nginx/                  nginx config, TLS certificates and the scripts added to LibreChat's pages
+nginx/                  nginx config, TLS certificates and the upload script added to LibreChat's pages
 services/browser-view/  noVNC viewer for the sandbox's display
 services/certbot/       Let's Encrypt issue and renewal script
 services/egress/        egress gateway (iptables and dnsmasq)

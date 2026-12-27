@@ -1,6 +1,9 @@
 "use strict";
 
+const crypto = require("crypto");
 const fs = require("fs");
+const path = require("path");
+const zlib = require("zlib");
 
 const API_PATH = "/app/packages/api/dist/index.cjs";
 const AGENTS_GRAPH_PATH = "/app/node_modules/@librechat/agents/dist/cjs/graphs/Graph.cjs";
@@ -11,6 +14,10 @@ const SERVER_PATH = "/app/api/server/index.js";
 const LOCAL_CRUD_PATH = "/app/api/server/services/Files/Local/crud.js";
 const FILE_PROCESS_PATH = "/app/api/server/services/Files/process.js";
 const DATA_SCHEMAS_PATH = "/app/packages/data-schemas/dist/index.cjs";
+
+const WEB_CLIENT_ROOT = "/app/client/dist";
+const WEB_CLIENT_ENTRY_NAME = "index.mzaNYiXh.js";
+const WEB_CLIENT_ENTRY_PATH = path.join(WEB_CLIENT_ROOT, "assets", WEB_CLIENT_ENTRY_NAME);
 
 const SANDBOX_ATTACHMENTS_MODULE = 'require("/app/libre-box/sandbox-attachments.js")';
 
@@ -286,13 +293,62 @@ const patches = [
       },
     ],
   },
+  {
+    name: "Browser and Files links in the sidebar",
+    edits: [
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "function DO({links:e,expanded:t=!0,",
+        replacement: `import { ia as LibreBoxGlobe, _a as LibreBoxFolder } from "./vendor.CTOaDf6F.js";
+const libreBoxLinks = [
+  { id: "browser", label: "Browser", url: "/browser/", icon: LibreBoxGlobe, motion: "custom-gear" },
+  { id: "files", label: "Files", url: "/files/", icon: LibreBoxFolder, motion: "folders" },
+];
+function LibreBoxLinks({ side, variant = "nav", showLabels = false }) {
+  return libreBoxLinks.map(({ id, label, url, icon, motion }) => (0, $.jsx)(Zr, {
+    side,
+    description: label,
+    enabled: !showLabels,
+    render: (0, $.jsx)(q, {
+      asChild: true,
+      variant,
+      size: showLabels ? "nav-row" : "icon",
+      className: showLabels ? "w-full shrink-0" : "h-9 w-9 max-w-full shrink-0",
+      children: (0, $.jsxs)("a", {
+        href: url,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        "data-testid": "nav-panel-libre-box-" + id,
+        "aria-label": label,
+        children: [
+          (0, $.jsx)(icon, { className: "h-5 w-5 shrink-0", "aria-hidden": "true", "data-icon-motion": motion }),
+          variant === "nav" && (0, $.jsx)("span", { "data-sidebar-navigation-label": "", "aria-hidden": !showLabels, children: label }),
+        ],
+      }),
+    }),
+  }, id));
+}
+function DO({links:e,expanded:t=!0,`,
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "(0,$.jsx)(`div`,{className:`shrink-0`,children:(0,$.jsx)(Q.Suspense,",
+        replacement: "(0,$.jsx)(`div`,{className:`flex shrink-0 flex-col gap-1`,children:(0,$.jsx)(LibreBoxLinks,{side:d,showLabels:s})}),(0,$.jsx)(`div`,{className:`shrink-0`,children:(0,$.jsx)(Q.Suspense,",
+      },
+      {
+        path: WEB_CLIENT_ENTRY_PATH,
+        search: "(0,$.jsx)(aO,{mobile:!0}),",
+        replacement: "(0,$.jsx)(aO,{mobile:!0}),(0,$.jsx)(LibreBoxLinks,{side:`bottom`,variant:`ghost`}),",
+      },
+    ],
+  },
 ];
 
 const failedEdits = [];
 for (const patch of patches) {
   let hasFailedEdit = false;
   for (const [editIndex, edit] of patch.edits.entries()) {
-    const source = fs.readFileSync(edit.path, "utf8");
+    const source = fs.existsSync(edit.path) ? fs.readFileSync(edit.path, "utf8") : "";
     const matchIndex = source.indexOf(edit.search);
     const hasSecondMatch = matchIndex !== -1 && source.includes(edit.search, matchIndex + 1);
     if (matchIndex === -1 || hasSecondMatch) {
@@ -311,3 +367,36 @@ if (failedEdits.length > 0) {
   console.error(`LibreChat changed the patched code, update services/librechat/apply-patches.js:\n${failedEdits.join("\n")}`);
   process.exit(1);
 }
+
+const compressors = { ".gz": zlib.gzipSync, ".br": zlib.brotliCompressSync };
+
+const writeWebClientFile = (filePath, content) => {
+  fs.writeFileSync(filePath, content);
+  for (const [extension, compress] of Object.entries(compressors)) {
+    const compressedPath = `${filePath}${extension}`;
+    if (fs.existsSync(compressedPath)) {
+      fs.writeFileSync(compressedPath, compress(content));
+    }
+  }
+};
+
+const webClientEntry = fs.readFileSync(WEB_CLIENT_ENTRY_PATH);
+const entryHash = crypto.createHash("sha256").update(webClientEntry).digest("hex").slice(0, 8);
+const patchedEntryName = `index.${entryHash}.js`;
+const patchedEntryPath = path.join(WEB_CLIENT_ROOT, "assets", patchedEntryName);
+
+for (const extension of ["", ...Object.keys(compressors)]) {
+  fs.renameSync(`${WEB_CLIENT_ENTRY_PATH}${extension}`, `${patchedEntryPath}${extension}`);
+}
+writeWebClientFile(patchedEntryPath, webClientEntry);
+
+for (const filename of ["index.html", "sw.js"]) {
+  const filePath = path.join(WEB_CLIENT_ROOT, filename);
+  const source = fs.readFileSync(filePath, "utf8");
+  if (!source.includes(WEB_CLIENT_ENTRY_NAME)) {
+    throw new Error(`${filePath} does not reference ${WEB_CLIENT_ENTRY_NAME}`);
+  }
+  writeWebClientFile(filePath, source.replaceAll(WEB_CLIENT_ENTRY_NAME, patchedEntryName));
+}
+
+console.log(`Renamed ${WEB_CLIENT_ENTRY_NAME} to ${patchedEntryName}`);
