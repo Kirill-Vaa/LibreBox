@@ -1,5 +1,7 @@
 version: 1.3.20
 
+sessionHandoff: true
+
 interface:
   customWelcome: 'Welcome to LibreBox! Enjoy!'
   landingFooter: false
@@ -53,6 +55,8 @@ endpoints:
     maxSubagents: 50
     maxCitations: 50
     maxCitationsPerFile: 10
+    sessionReads: true
+    sessionSend: true
 
     allowedProviders:
       - 'anthropic'
@@ -65,6 +69,7 @@ endpoints:
 
     capabilities:
       - 'actions'
+      - 'agent_builder'
       - 'artifacts'
       - 'ask_user_question'
       - 'context'
@@ -75,9 +80,28 @@ endpoints:
       - 'run_in_background'
       - 'skills'
       - 'subagents'
+      - 'subagent_graphs'
       - 'tool_intents'
       - 'tools'
       - 'web_search'
+
+    builder:
+      create:
+        fields:
+          - 'name'
+          - 'description'
+          - 'instructions'
+          - 'provider'
+          - 'model'
+          - 'tools'
+      update:
+        fields:
+          - 'name'
+          - 'description'
+          - 'instructions'
+          - 'provider'
+          - 'model'
+          - 'tools'
 
     skills:
       maxCatalogSkills: 100
