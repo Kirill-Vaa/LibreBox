@@ -56,6 +56,7 @@ endpoints:
     maxSubagents: 50
     maxCitations: 50
     maxCitationsPerFile: 10
+    promptMessageTimestamps: true
     sessionReads: true
     sessionSend: true
 
