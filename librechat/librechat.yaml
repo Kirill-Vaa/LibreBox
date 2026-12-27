@@ -46,6 +46,7 @@ endpoints:
   openAI:
     titleModel: 'gpt-4o-mini'
   google:
+    fetch: true
     titleModel: 'gemini-2.5-flash'
 
   agents:
