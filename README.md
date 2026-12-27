@@ -763,7 +763,14 @@ vpn/                    files for the WireGuard overlay
 
 ### Checks
 
-The MCP server, auth-gate and the Docker API proxy are one Python 3.14 project in `services/mcp`, built from one Dockerfile with three targets. The lint workflow runs ruff and mypy on it and on `services/sandbox/inventory.py`, and shellcheck on the sandbox's shell scripts. To run the Python checks locally with [uv](https://docs.astral.sh/uv):
+The [lint workflow](.github/workflows/lint.yml) checks:
+
+- Python code with ruff and mypy: `services/mcp` and `services/sandbox/inventory.py`
+- Shell scripts with shellcheck
+- GitHub Actions workflows with actionlint
+- The compose files, with and without the VPN overlay, and the nginx config
+
+The MCP server, auth-gate and the Docker API proxy are one Python 3.14 project in `services/mcp`, built from one Dockerfile with three targets. To run the Python checks locally with [uv](https://docs.astral.sh/uv):
 
 ```bash
 cd services/mcp
@@ -771,8 +778,6 @@ uv sync --group dev
 uv run ruff check --config pyproject.toml . ../sandbox/inventory.py
 uv run mypy . ../sandbox/inventory.py
 ```
-
-The shellcheck command, with the warnings it skips, is in [`.github/workflows/lint.yml`](.github/workflows/lint.yml).
 
 The [LibreChat image workflow](.github/workflows/librechat.yml) builds the image with its patches, checks the patched web client for broken imports, missing files and stale compressed copies, and starts LibreChat with MongoDB. To run the first two checks locally:
 

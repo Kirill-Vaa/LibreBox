@@ -4,14 +4,20 @@ on:
   push:
     branches: [main]
     paths:
-      - "services/mcp/**"
-      - "services/sandbox/**"
-      - ".github/workflows/lint.yml"
+      - ".env.example"
+      - ".github/workflows/**"
+      - "docker-compose*.yml"
+      - "Makefile"
+      - "nginx/**"
+      - "services/**"
   pull_request:
     paths:
-      - "services/mcp/**"
-      - "services/sandbox/**"
-      - ".github/workflows/lint.yml"
+      - ".env.example"
+      - ".github/workflows/**"
+      - "docker-compose*.yml"
+      - "Makefile"
+      - "nginx/**"
+      - "services/**"
   workflow_dispatch:
 
 concurrency:
@@ -52,12 +58,49 @@ jobs:
   shellcheck:
     name: shellcheck
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/sandbox
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
 
-      - name: Run shellcheck
+      - name: Run shellcheck on the sandbox scripts
+        working-directory: services/sandbox
         run: shellcheck -x -P scripts/lib -e SC1091,SC2016,SC2154,SC2317,SC2329 resolve-versions.sh prepare-steps.sh finalize-image.sh entrypoint.sh scripts/*/*.sh
+
+      - name: Run shellcheck on the other scripts
+        if: ${{ !cancelled() }}
+        run: git ls-files -z "*.sh" ":!services/sandbox" | xargs -0 shellcheck
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Run actionlint
+        run: docker run --rm --volume "$PWD:/repo:ro" --workdir /repo rhysd/actionlint:1.7.12 -color
+
+  config:
+    name: compose + nginx
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Prepare .env, the mounted directories and a certificate
+        run: make init-env init-dirs certs
+
+      - name: Check the compose files
+        run: docker compose --profile certbot config --quiet
+
+      - name: Check the compose files with the VPN overlay
+        if: ${{ !cancelled() }}
+        run: docker compose -f docker-compose.yml -f docker-compose.vpn.yml --profile certbot config --quiet
+
+      - name: Check the nginx config
+        if: ${{ !cancelled() }}
+        run: docker compose run --rm --no-deps -T nginx nginx -t
+
+      - name: Check the nginx config behind Cloudflare
+        if: ${{ !cancelled() }}
+        run: docker compose run --rm --no-deps -T -e REAL_IP_PROVIDER=cloudflare nginx nginx -t
