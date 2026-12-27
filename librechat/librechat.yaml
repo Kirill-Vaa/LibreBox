@@ -81,6 +81,12 @@ endpoints:
 
     skills:
       maxCatalogSkills: 100
+      learning:
+        enabled: true
+        maxMode: 'automatic'
+        maxAutomaticEditsPerTurn: 10
+        maxAutomaticEditsPerSkillPerDay: 100
+        maxGrowthChars: 15000
 
     toolApproval:
       enabled: true
