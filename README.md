@@ -1,6 +1,7 @@
 # LibreBox
 
 [![Lint](https://github.com/Kirill-Vaa/LibreBox/actions/workflows/lint.yml/badge.svg)](https://github.com/Kirill-Vaa/LibreBox/actions/workflows/lint.yml)
+[![LibreChat image](https://github.com/Kirill-Vaa/LibreBox/actions/workflows/librechat.yml/badge.svg)](https://github.com/Kirill-Vaa/LibreBox/actions/workflows/librechat.yml)
 [![mypy: strict](https://img.shields.io/badge/mypy-strict-2A6DB2)](https://mypy-lang.org)
 [![LibreChat version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FKirill-Vaa%2FLibreBox%2Fmain%2Fdocker-compose.yml&search=librechat%3A%28v%5B0-9a-z.-%5D%2B%29&replace=%241&label=LibreChat&color=blue)](https://github.com/LibreChat-AI/LibreChat/releases)
 [![Sandbox base image](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FKirill-Vaa%2FLibreBox%2Fmain%2Fservices%2Fsandbox%2FDockerfile&search=ubuntu%3A%28%5B0-9.%5D%2B%29&replace=Ubuntu%20%241&label=sandbox&logo=ubuntu&logoColor=white&color=E95420)](#sandbox-image)
@@ -742,7 +743,7 @@ The sandbox, the MCP server's file tools and FileBrowser all run as root, so the
 
 ```text
 .env.example            template for .env
-.github/workflows/      lint workflow
+.github/workflows/      lint and LibreChat image workflows
 docker-compose.vpn.yml  VPN overlay, added by make up-vpn
 docker-compose.yml      the stack
 librechat/              LibreChat's config files, the skills and the plugins
@@ -762,7 +763,7 @@ vpn/                    files for the WireGuard overlay
 
 ### Checks
 
-The MCP server, auth-gate and the Docker API proxy are one Python 3.14 project in `services/mcp`, built from one Dockerfile with three targets. The CI workflow runs ruff and mypy on it and on `services/sandbox/inventory.py`, and shellcheck on the sandbox's shell scripts. To run the Python checks locally with [uv](https://docs.astral.sh/uv):
+The MCP server, auth-gate and the Docker API proxy are one Python 3.14 project in `services/mcp`, built from one Dockerfile with three targets. The lint workflow runs ruff and mypy on it and on `services/sandbox/inventory.py`, and shellcheck on the sandbox's shell scripts. To run the Python checks locally with [uv](https://docs.astral.sh/uv):
 
 ```bash
 cd services/mcp
@@ -772,6 +773,13 @@ uv run mypy . ../sandbox/inventory.py
 ```
 
 The shellcheck command, with the warnings it skips, is in [`.github/workflows/lint.yml`](.github/workflows/lint.yml).
+
+The [LibreChat image workflow](.github/workflows/librechat.yml) builds the image with its patches, checks the patched web client for broken imports, missing files and stale compressed copies, and starts LibreChat with MongoDB. To run the first two checks locally:
+
+```bash
+docker compose build librechat
+docker run --rm --network none --volume ./services/librechat/check-web-client.js:/check-web-client.js:ro --entrypoint node libre-box-librechat:local --experimental-vm-modules /check-web-client.js
+```
 
 The file tools rely on Linux system calls (`openat2` and Landlock), so try changes in the running stack: `make reload` rebuilds the images whose sources changed, and `make logs-mcp` follows the server's log.
 
